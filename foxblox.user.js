@@ -1,0 +1,1500 @@
+// ==UserScript==
+// @name            FoxBlox
+// @name:ru         FoxBlox
+// @namespace       https://github.com/Vadim0102/FoxBlox
+// @version         5.0.0
+// @description     Roblox redesign: rich game cards, shelves, bookmarks, friends widget and themes
+// @description:ru  Редизайн Roblox: информативные карточки, полки, закладки, виджет друзей и темы
+// @description:zh  Roblox 界面改版：信息卡片、游戏分栏、书签、好友组件和主题
+// @description:es  Rediseño de Roblox: fichas detalladas, filas, marcadores, amigos y temas
+// @description:pt  Redesign do Roblox: cartões detalhados, fileiras, marcadores, amigos e temas
+// @author          Vadim0102
+// @license         Apache-2.0
+// @homepageURL     https://github.com/Vadim0102/FoxBlox
+// @supportURL      https://github.com/Vadim0102/FoxBlox/issues
+// @updateURL       https://raw.githubusercontent.com/Vadim0102/FoxBlox/main/foxblox.user.js
+// @downloadURL     https://raw.githubusercontent.com/Vadim0102/FoxBlox/main/foxblox.user.js
+// @match           https://www.roblox.com/*
+// @noframes
+// @run-at          document-start
+// @grant           GM_getValue
+// @grant           GM_setValue
+// @grant           GM_registerMenuCommand
+// @grant           unsafeWindow
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  /* ═════════ Settings and data ═════════ */
+  const SECTION_KEYS = ['continue', 'favorites', 'bookmarks', 'recommended', 'standout', 'sponsor'];
+  const MENU_ITEMS = [
+    ['Roblox Plus', '/plus'], ['Messages', '/my/messages/#!/inbox'], ['Avatar', '/my/avatar'],
+    ['Inventory', '/users/inventory'], ['Trade', '/trades'], ['Communities', '/communities'],
+    ['Newsroom', 'https://blog.roblox.com/'], ['Official Store', ''], ['Buy Gift Cards', '/giftcards-us'],
+  ];
+  const DEFAULTS = {
+    centerSearch: true, showUsername: true, robuxByProfile: true, logoMenu: true, menuHidden: [],
+    hideSidebar: true, hideChat: true, hideAccountBanner: false,
+    order: [...SECTION_KEYS], off: [],
+    shelfShape: 'square', shelfSize: 160, gridShape: 'wide', gridSize: 230, gap: 16, radius: 8,
+    statPlaying: true, statRating: true, statVotes: true, statVisits: true,
+    cleanTitles: 'tags', titleLines: 2, friendsOnCards: true, wheelScroll: false,
+    popup: true, popupDelay: 220, popupWidth: 660, popupDesc: true, fullDateAfter: 730,
+    theme: 'auto', cBg: '#111216', cSoft: '#272a31', cText: '#f4f5f6', cMute: '#a9adb6',
+    fontSize: 14, systemFont: false, animations: true, hideFooter: false, maxWidth: 0, customCss: '',
+    hideCharts: false, hideMarket: false, hideCreate: false, hideRobuxLink: false, hideBell: false, hideRobux: false,
+    sidebarAll: true, badges: true, popupAll: true, gameButtons: true, styleRpo: true, searchKey: true, notify: true, dockAll: true, otherCards: 'home', gamePanel: true, hideUntilReady: true,
+    cacheMin: 60, trackTime: true, updatedDays: 3, friendPopup: true, friendIcons: true, ownAccent: false, cardStyle: 'flat',
+    btn: {},
+    accent: '#335fff', tags: '', lang: 'auto', gamePrivate: true,
+    dock: true, dockSide: 'right', messagesBtn: true, keepPins: true, showOfflinePins: true,
+    showOffline: true, joinBtn: true, refreshSec: 30,
+  };
+  const read = (k, d) => GM_getValue(k, d);
+  const write = (k, v) => GM_setValue(k, v);
+  const saved = read('cfg', {});
+  const cfg = Object.assign(structuredClone(DEFAULTS), saved);
+  if (saved.wideShelves) cfg.shelfShape = 'wide';
+  delete cfg.wideShelves;
+  /* ═════════ Localization: English strings are the keys ═════════ */
+  const I18N = {
+    ru: {"Bookmarks": "Закладки", "Random game": "Случайная игра", "Join (friend list)": "Войти (в списке друзей)", "Play (in card)": "Играть (в карточке)", "Card icon buttons": "Значки в карточке", "Filters and lists": "Фильтры и списки", "Private server": "Приватный сервер", "network": "сеть", "Roblox opens this item only from the sidebar. Turn the sidebar on in settings.": "Этот пункт Roblox открывает только из боковой панели. Включите её в настройках.", "Playing now": "Играют сейчас", "Approval and number of ratings": "Одобрение и число оценок", "{n} visits": "{n} визитов", "Updated": "Обновлена", "Note": "Заметка", "Game": "Игра", "{name} is playing": "{name} играет", "New list": "Новый список", "New list, press Enter to create": "Новый список, Enter для создания", "Games are still loading, try again in a few seconds.": "Игры ещё загружаются, попробуйте через пару секунд.", "Launching: {name}": "Запускаю: {name}", "Game name": "Название игры", "Filter by name": "Фильтр по названию", "Genre": "Жанр", "Any genre": "Любой жанр", "Rating": "Рейтинг", "Any rating": "Любой рейтинг", "{n}% and up": "{n}% и выше", "Players online": "Онлайн", "Any player count": "Любой онлайн", "{n}+": "от {n}", "Last update": "Обновление", "Updated any time": "Обновлялась когда угодно", "past week": "за неделю", "past month": "за месяц", "past 6 months": "за полгода", "Show more": "Показать ещё", "All": "Все", "Nothing matches these filters. Relax one of them.": "Под эти фильтры ничего не подходит. Ослабьте один из них.", "Could not load favorites. Reload the page.": "Не удалось загрузить избранное. Обновите страницу.", "This list has no games yet.": "В этой папке пока нет игр.", "Join friend": "К другу", "Play": "Играть", "Favorites": "Избранное", "Bookmark": "Закладка", "Not interested": "Не интересно", "Creator": "Автор", "Server": "Сервер", "up to {n} players": "до {n} игроков", "Created": "Создана", "You played": "Вы играли", "Friends here": "Друзья здесь", "Playtime": "Наиграно", "Note about this game": "Заметка об игре", "The description did not load.": "Описание не загрузилось.", "No description.": "Без описания.", "Remove from Favorites": "Убрать из Favorites", "Add to Favorites": "Добавить в Favorites", "Favorites are unavailable": "Избранное недоступно", "Roblox did not accept the favorite change. Try again later.": "Roblox не принял изменение избранного. Попробуйте позже.", "Remove bookmark": "Убрать из закладок", "Add bookmark": "Добавить в закладки", "Game hidden. You can restore it in settings.": "Игра скрыта. Вернуть её можно в настройках.", "Loading…": "Загрузка…", "Create on the game page": "Создать на странице игры", "Bookmarked": "В закладках", "Bookmark it": "В закладки", "Hidden from recommendations": "Скрыта из рекомендаций", "Join {name}": "Войти к {name}", "Liked": "Нравится", "Ratings": "Оценок", "Visits": "Визитов", "In favorites": "В избранном", "Your playtime": "Вы наиграли", "Pinned friends": "Закреплённые друзья", "Friends": "Друзья", "Settings": "Настройки", "Find a friend": "Найти друга", "Note, press Enter to save": "Заметка, Enter чтобы сохранить", "In game": "В игре", "friends here: {n}": "друзей здесь: {n}", "In Studio": "В Studio", "Online": "В сети", "Offline": "Не в сети", "Note about this friend": "Заметка о друге", "Pin or unpin": "Закрепить или открепить", "Join": "Войти", "Roblox did not return the friend list. Retrying in 20 seconds.": "Roblox не отдал список друзей. Повторю через 20 секунд.", "No one found": "Никого не найдено", "{name} is playing: {game}": "{name} играет: {game}", "{name} is online": "{name} в сети", "a game": "игра", "Square": "Квадрат", "Theme": "Тема", "Same as Roblox": "Как в Roblox", "Dark": "Тёмная", "Black (OLED)": "Чёрная (OLED)", "Violet": "Фиолетовая", "Light": "Светлая", "Forest": "Лес", "Rose": "Розовая", "Custom": "Своя", "Override the theme accent with mine": "Свой акцент поверх акцента темы", "Accent": "Акцент", "Card style": "Стиль карточек", "Flat": "Плоские", "Panel": "Подложка", "Outline": "Рамка", "Lift on hover": "Приподнимаются", "Hide the stock home page until the new one is ready": "Не показывать родную главную, пока грузится новая", "Custom theme: background": "Своя тема: фон", "Custom theme: surfaces": "Своя тема: поверхности", "Custom theme: text": "Своя тема: текст", "Custom theme: secondary text": "Своя тема: вторичный текст", "Text size, px": "Размер текста, px", "System font": "Системный шрифт", "Animations": "Анимации", "Style Play Overlay buttons to match": "Кнопки Play Overlay в этом же стиле", "Other pages": "Другие страницы", "Hide the sidebar everywhere": "Убирать боковую панель везде", "Friends widget everywhere": "Виджет друзей везде", "Hover cards everywhere": "Раскрытие карточек везде", "Panel on the game page": "Панель на странице игры", "Private server button next to Play": "Кнопка приватного сервера у кнопки запуска", "Roblox cards on other pages": "Карточки Roblox на других страницах", "Same as home": "Как на главной", "Badge on thumbnail": "Метка поверх превью", "Leave as is": "Не менять", "Convenience": "Удобства", "Ctrl+K focuses Roblox search": "Ctrl+K открывает поиск Roblox", "Game card when hovering a friend": "Карточка игры при наведении на друга", "Game icon in the friend list": "Значок игры в списке друзей", "Track playtime": "Считать наигранное время", "“Updated” badge, days": "Метка «Обновлена», дней", "Game cache, minutes": "Кэш игр, минут", "Notify when a pinned friend comes online or switches games": "Сообщать, когда закреплённый друг зашёл или сменил игру", "Header": "Шапка", "Centered search, sections on the left": "Поиск по центру, разделы слева", "@username under display name": "@юзернейм под ником", "Robux right after profile": "Robux сразу после профиля", "Menu on logo hover": "Меню при наведении на логотип", "Hide Charts": "Скрыть Charts", "Hide Marketplace": "Скрыть Marketplace", "Hide Create": "Скрыть Create", "Hide the Robux link": "Скрыть раздел Robux", "Hide notifications": "Скрыть уведомления", "Hide balance": "Скрыть баланс", "Page": "Страница", "Hide the sidebar": "Убрать боковую панель", "Hide Roblox chat": "Скрыть чат Roblox", "Hide the “Set up your account” banner": "Скрыть плашку «Set up your account»", "Hide the footer": "Скрыть подвал", "Home width, px (0 = full)": "Ширина главной, px (0 — вся)", "Custom CSS": "Свой CSS", "Cards": "Карточки", "Shape on shelves": "Форма на полках", "Size on shelves, px": "Размер на полках, px", "Shape in Recommended": "Форма в Recommended", "Minimum width in Recommended, px": "Минимальная ширина в Recommended, px", "Gap between games, px": "Отступ между играми, px", "Corner radius, px": "Скругление, px", "Clean up titles": "Чистить названия", "Remove emoji and [tags]": "Убрать эмодзи и [теги]", "Emoji only": "Только эмодзи", "Title lines": "Строк в названии", "Show player count": "Показывать онлайн", "Show rating": "Показывать рейтинг", "Show number of ratings": "Показывать число оценок", "Show visits": "Показывать визиты", "Friend avatars on games": "Аватары друзей на играх", "Scroll shelves with the mouse wheel": "Листать полки колесом мыши", "Hover card": "Всплывающая карточка", "Open on hover": "Раскрывать при наведении", "Delay, ms": "Задержка, мс", "Width, px": "Ширина, px", "Show description": "Показывать описание", "Exact date when older than, days": "Точная дата для старше, дней", "Friends widget (settings are also in the Violentmonkey menu)": "Виджет друзей (настройки есть и в меню Violentmonkey)", "Corner": "Угол", "Right": "Правый", "Left": "Левый", "Messages button": "Кнопка Messages", "Join button": "Кнопка «Войти»", "Show offline friends": "Показывать тех, кто не в сети", "Keep pinned friends on screen": "Держать закреплённых на экране", "Pinned friends when offline": "Закреплённые не в сети", "Refresh statuses, seconds": "Обновлять статусы, сек", "Lists, comma separated": "Списки через запятую", "Close": "Закрыть", "Reset to defaults": "Вернуть по умолчанию", "Sections and order": "Блоки и порядок", "Move up": "Выше", "Move down": "Ниже", "Individual buttons": "Кнопки по отдельности", "style": "вид", "Outline style": "Контур", "Contrast": "Контрастная", "Own colors": "Свои цвета", "Background (for own colors)": "Фон (для своих цветов)", "Text (for own colors)": "Текст (для своих цветов)", "radius": "скругление", "height": "высота", "Logo menu items": "Пункты меню логотипа", "Counted while at least one Roblox tab is open.": "Считается, пока открыта хотя бы одна вкладка Roblox.", "Hidden games": "Скрытые игры", "Restore": "Вернуть", "Nothing is hidden yet.": "Пока ничего не скрыто.", "Export and import": "Перенос настроек", "Settings as JSON": "Настройки в JSON", "Press Export, or paste previously saved text here": "Нажмите «Выгрузить» или вставьте сюда ранее сохранённый текст", "Export": "Выгрузить", "Import": "Загрузить", "Settings imported.": "Настройки загружены.", "This does not look like exported settings. Paste the whole text.": "Это не похоже на выгрузку настроек. Вставьте текст целиком.", "FoxBlox settings": "Настройки Roblox Redesign", "Play later, With friends, Top": "Поиграть потом, С друзьями, Топ", "Another one": "Ещё одну", "Joining a private server…": "Подключаюсь к приватному серверу…", "Created a free private server, joining…": "Создан бесплатный приватный сервер, подключаюсь…", "A free private server can’t be created here. Open the Servers tab.": "Бесплатный приватный сервер здесь создать нельзя. Откройте вкладку Servers.", "Private server button (game page)": "Кнопка приватного сервера (страница игры)", "Join a private server or create a free one": "Войти в приватный сервер или создать бесплатный", "Language (reloads the page)": "Язык (страница перезагрузится)", "Auto (browser)": "Авто (по браузеру)", "Continue": "Продолжить", "Recommended For You": "Рекомендации", "Standout Games": "Особые игры", "Roblox Sponsored": "Реклама Roblox", "Messages": "Сообщения"},
+    zh: {"Bookmarks": "收藏夹", "Random game": "随机游戏", "Join (friend list)": "加入（好友列表）", "Play (in card)": "开始（卡片内）", "Card icon buttons": "卡片图标按钮", "Filters and lists": "筛选与列表", "Private server": "私人服务器", "network": "网络", "Roblox opens this item only from the sidebar. Turn the sidebar on in settings.": "Roblox 只能从侧边栏打开此项。请在设置中启用侧边栏。", "Playing now": "当前在玩", "Approval and number of ratings": "好评率与评价数", "{n} visits": "{n} 次访问", "Updated": "已更新", "Note": "备注", "Game": "游戏", "{name} is playing": "{name} 正在玩", "New list": "新建列表", "New list, press Enter to create": "新列表，按回车创建", "Games are still loading, try again in a few seconds.": "游戏仍在加载，请稍后再试。", "Launching: {name}": "正在启动：{name}", "Game name": "游戏名称", "Filter by name": "按名称筛选", "Genre": "类型", "Any genre": "所有类型", "Rating": "评分", "Any rating": "任意评分", "{n}% and up": "{n}% 以上", "Players online": "在线人数", "Any player count": "任意在线人数", "{n}+": "{n}+", "Last update": "更新时间", "Updated any time": "不限更新时间", "past week": "最近一周", "past month": "最近一个月", "past 6 months": "最近半年", "Show more": "显示更多", "All": "全部", "Nothing matches these filters. Relax one of them.": "没有符合筛选条件的游戏，请放宽某个条件。", "Could not load favorites. Reload the page.": "无法加载收藏，请刷新页面。", "This list has no games yet.": "此列表还没有游戏。", "Join friend": "加入好友", "Play": "开始游戏", "Favorites": "收藏", "Bookmark": "书签", "Not interested": "不感兴趣", "Creator": "作者", "Server": "服务器", "up to {n} players": "最多 {n} 名玩家", "Created": "创建于", "You played": "上次游玩", "Friends here": "在玩的好友", "Playtime": "游玩时长", "Note about this game": "游戏备注", "The description did not load.": "描述加载失败。", "No description.": "暂无描述。", "Remove from Favorites": "从收藏中移除", "Add to Favorites": "添加到收藏", "Favorites are unavailable": "收藏功能不可用", "Roblox did not accept the favorite change. Try again later.": "Roblox 未接受收藏更改，请稍后再试。", "Remove bookmark": "移除书签", "Add bookmark": "添加书签", "Game hidden. You can restore it in settings.": "游戏已隐藏，可在设置中恢复。", "Loading…": "加载中…", "Create on the game page": "在游戏页面创建", "Bookmarked": "已加书签", "Bookmark it": "加入书签", "Hidden from recommendations": "已从推荐中隐藏", "Join {name}": "加入 {name}", "Liked": "好评率", "Ratings": "评价数", "Visits": "访问量", "In favorites": "收藏数", "Your playtime": "你的游玩时长", "Pinned friends": "置顶好友", "Friends": "好友", "Settings": "设置", "Find a friend": "查找好友", "Note, press Enter to save": "备注，按回车保存", "In game": "游戏中", "friends here: {n}": "好友数：{n}", "In Studio": "在 Studio 中", "Online": "在线", "Offline": "离线", "Note about this friend": "好友备注", "Pin or unpin": "置顶或取消置顶", "Join": "加入", "Roblox did not return the friend list. Retrying in 20 seconds.": "Roblox 未返回好友列表，20 秒后重试。", "No one found": "未找到任何人", "{name} is playing: {game}": "{name} 正在玩：{game}", "{name} is online": "{name} 上线了", "a game": "游戏", "Square": "方形", "Theme": "主题", "Same as Roblox": "跟随 Roblox", "Dark": "深色", "Black (OLED)": "纯黑 (OLED)", "Violet": "紫色", "Light": "浅色", "Forest": "森林", "Rose": "玫瑰", "Custom": "自定义", "Override the theme accent with mine": "用自定义强调色覆盖主题色", "Accent": "强调色", "Card style": "卡片样式", "Flat": "扁平", "Panel": "底板", "Outline": "描边", "Lift on hover": "悬停抬起", "Hide the stock home page until the new one is ready": "新首页就绪前隐藏原首页", "Custom theme: background": "自定义主题：背景", "Custom theme: surfaces": "自定义主题：面板", "Custom theme: text": "自定义主题：文字", "Custom theme: secondary text": "自定义主题：次要文字", "Text size, px": "字号（px）", "System font": "系统字体", "Animations": "动画", "Style Play Overlay buttons to match": "让 Play Overlay 按钮样式一致", "Other pages": "其他页面", "Hide the sidebar everywhere": "所有页面隐藏侧边栏", "Friends widget everywhere": "所有页面显示好友组件", "Hover cards everywhere": "所有页面启用悬停卡片", "Panel on the game page": "游戏页面面板", "Private server button next to Play": "开始按钮旁显示私人服务器按钮", "Roblox cards on other pages": "其他页面的 Roblox 卡片", "Same as home": "与首页一致", "Badge on thumbnail": "缩略图角标", "Leave as is": "保持原样", "Convenience": "便捷功能", "Ctrl+K focuses Roblox search": "Ctrl+K 打开 Roblox 搜索", "Game card when hovering a friend": "悬停好友时显示游戏卡片", "Game icon in the friend list": "好友列表显示游戏图标", "Track playtime": "记录游玩时长", "“Updated” badge, days": "“已更新”标记（天）", "Game cache, minutes": "游戏缓存（分钟）", "Notify when a pinned friend comes online or switches games": "置顶好友上线或换游戏时提醒", "Header": "顶栏", "Centered search, sections on the left": "搜索居中，导航靠左", "@username under display name": "昵称下显示 @用户名", "Robux right after profile": "Robux 紧跟个人资料", "Menu on logo hover": "悬停徽标显示菜单", "Hide Charts": "隐藏 Charts", "Hide Marketplace": "隐藏 Marketplace", "Hide Create": "隐藏 Create", "Hide the Robux link": "隐藏 Robux 入口", "Hide notifications": "隐藏通知", "Hide balance": "隐藏余额", "Page": "页面", "Hide the sidebar": "隐藏侧边栏", "Hide Roblox chat": "隐藏 Roblox 聊天", "Hide the “Set up your account” banner": "隐藏“设置账户”横幅", "Hide the footer": "隐藏页脚", "Home width, px (0 = full)": "首页宽度（px，0 为全宽）", "Custom CSS": "自定义 CSS", "Cards": "卡片", "Shape on shelves": "横排卡片形状", "Size on shelves, px": "横排卡片尺寸（px）", "Shape in Recommended": "推荐区卡片形状", "Minimum width in Recommended, px": "推荐区最小宽度（px）", "Gap between games, px": "游戏间距（px）", "Corner radius, px": "圆角（px）", "Clean up titles": "精简标题", "Remove emoji and [tags]": "去除表情和 [标签]", "Emoji only": "仅去除表情", "Title lines": "标题行数", "Show player count": "显示在线人数", "Show rating": "显示好评率", "Show number of ratings": "显示评价数", "Show visits": "显示访问量", "Friend avatars on games": "游戏上显示好友头像", "Scroll shelves with the mouse wheel": "用滚轮滚动横排", "Hover card": "悬停卡片", "Open on hover": "悬停时展开", "Delay, ms": "延迟（毫秒）", "Width, px": "宽度（px）", "Show description": "显示描述", "Exact date when older than, days": "超过多少天显示具体日期", "Friends widget (settings are also in the Violentmonkey menu)": "好友组件（Violentmonkey 菜单中也有设置）", "Corner": "位置", "Right": "右侧", "Left": "左侧", "Messages button": "消息按钮", "Join button": "加入按钮", "Show offline friends": "显示离线好友", "Keep pinned friends on screen": "置顶好友常驻屏幕", "Pinned friends when offline": "显示离线的置顶好友", "Refresh statuses, seconds": "状态刷新间隔（秒）", "Lists, comma separated": "列表（逗号分隔）", "Close": "关闭", "Reset to defaults": "恢复默认", "Sections and order": "区块与顺序", "Move up": "上移", "Move down": "下移", "Individual buttons": "单独设置按钮", "style": "样式", "Outline style": "线框", "Contrast": "高对比", "Own colors": "自定义颜色", "Background (for own colors)": "背景（自定义颜色时）", "Text (for own colors)": "文字（自定义颜色时）", "radius": "圆角", "height": "高度", "Logo menu items": "徽标菜单项", "Counted while at least one Roblox tab is open.": "至少打开一个 Roblox 标签页时计时。", "Hidden games": "已隐藏的游戏", "Restore": "恢复", "Nothing is hidden yet.": "暂无隐藏内容。", "Export and import": "导出与导入", "Settings as JSON": "JSON 设置", "Press Export, or paste previously saved text here": "点击“导出”，或在此粘贴之前保存的文本", "Export": "导出", "Import": "导入", "Settings imported.": "设置已导入。", "This does not look like exported settings. Paste the whole text.": "这不像导出的设置，请粘贴完整文本。", "FoxBlox settings": "FoxBlox 设置", "Play later, With friends, Top": "稍后玩, 和好友玩, 精选", "Another one": "换一个", "Joining a private server…": "正在加入私人服务器…", "Created a free private server, joining…": "已创建免费私人服务器，正在加入…", "A free private server can’t be created here. Open the Servers tab.": "此处无法创建免费私人服务器，请打开 Servers 标签。", "Private server button (game page)": "私人服务器按钮（游戏页面）", "Join a private server or create a free one": "加入私人服务器或创建免费服务器", "Language (reloads the page)": "语言（页面将刷新）", "Auto (browser)": "自动（浏览器）", "Continue": "继续游玩", "Recommended For You": "为你推荐", "Standout Games": "精选游戏", "Roblox Sponsored": "Roblox 推广", "Messages": "消息"},
+    es: {"Bookmarks": "Marcadores", "Random game": "Juego aleatorio", "Join (friend list)": "Unirse (lista de amigos)", "Play (in card)": "Jugar (en la ficha)", "Card icon buttons": "Botones de iconos de la ficha", "Filters and lists": "Filtros y listas", "Private server": "Servidor privado", "network": "red", "Roblox opens this item only from the sidebar. Turn the sidebar on in settings.": "Roblox solo abre esto desde la barra lateral. Actívala en los ajustes.", "Playing now": "Jugando ahora", "Approval and number of ratings": "Aprobación y número de valoraciones", "{n} visits": "{n} visitas", "Updated": "Actualizado", "Note": "Nota", "Game": "Juego", "{name} is playing": "{name} está jugando", "New list": "Nueva lista", "New list, press Enter to create": "Nueva lista, pulsa Enter para crear", "Games are still loading, try again in a few seconds.": "Los juegos aún se están cargando; prueba en unos segundos.", "Launching: {name}": "Iniciando: {name}", "Game name": "Nombre del juego", "Filter by name": "Filtrar por nombre", "Genre": "Género", "Any genre": "Cualquier género", "Rating": "Valoración", "Any rating": "Cualquier valoración", "{n}% and up": "{n}% o más", "Players online": "Jugadores conectados", "Any player count": "Cualquier número de jugadores", "{n}+": "{n}+", "Last update": "Última actualización", "Updated any time": "Actualizado en cualquier momento", "past week": "última semana", "past month": "último mes", "past 6 months": "últimos 6 meses", "Show more": "Mostrar más", "All": "Todos", "Nothing matches these filters. Relax one of them.": "Nada coincide con estos filtros. Relaja alguno.", "Could not load favorites. Reload the page.": "No se pudieron cargar los favoritos. Recarga la página.", "This list has no games yet.": "Esta lista aún no tiene juegos.", "Join friend": "Unirse al amigo", "Play": "Jugar", "Favorites": "Favoritos", "Bookmark": "Marcador", "Not interested": "No me interesa", "Creator": "Creador", "Server": "Servidor", "up to {n} players": "hasta {n} jugadores", "Created": "Creado", "You played": "Jugaste", "Friends here": "Amigos aquí", "Playtime": "Tiempo jugado", "Note about this game": "Nota sobre el juego", "The description did not load.": "No se cargó la descripción.", "No description.": "Sin descripción.", "Remove from Favorites": "Quitar de Favoritos", "Add to Favorites": "Añadir a Favoritos", "Favorites are unavailable": "Favoritos no disponibles", "Roblox did not accept the favorite change. Try again later.": "Roblox no aceptó el cambio en favoritos. Inténtalo más tarde.", "Remove bookmark": "Quitar marcador", "Add bookmark": "Añadir marcador", "Game hidden. You can restore it in settings.": "Juego oculto. Puedes restaurarlo en los ajustes.", "Loading…": "Cargando…", "Create on the game page": "Crear en la página del juego", "Bookmarked": "En marcadores", "Bookmark it": "Guardar en marcadores", "Hidden from recommendations": "Oculto de las recomendaciones", "Join {name}": "Unirse a {name}", "Liked": "Les gusta", "Ratings": "Valoraciones", "Visits": "Visitas", "In favorites": "En favoritos", "Your playtime": "Has jugado", "Pinned friends": "Amigos fijados", "Friends": "Amigos", "Settings": "Ajustes", "Find a friend": "Buscar amigo", "Note, press Enter to save": "Nota, pulsa Enter para guardar", "In game": "En juego", "friends here: {n}": "amigos aquí: {n}", "In Studio": "En Studio", "Online": "Conectado", "Offline": "Desconectado", "Note about this friend": "Nota sobre el amigo", "Pin or unpin": "Fijar o desfijar", "Join": "Unirse", "Roblox did not return the friend list. Retrying in 20 seconds.": "Roblox no devolvió la lista de amigos. Reintento en 20 segundos.", "No one found": "No se encontró a nadie", "{name} is playing: {game}": "{name} está jugando: {game}", "{name} is online": "{name} está conectado", "a game": "un juego", "Square": "Cuadrado", "Theme": "Tema", "Same as Roblox": "Como Roblox", "Dark": "Oscuro", "Black (OLED)": "Negro (OLED)", "Violet": "Violeta", "Light": "Claro", "Forest": "Bosque", "Rose": "Rosa", "Custom": "Personalizado", "Override the theme accent with mine": "Usar mi color de acento", "Accent": "Acento", "Card style": "Estilo de las fichas", "Flat": "Plano", "Panel": "Con fondo", "Outline": "Contorno", "Lift on hover": "Se elevan", "Hide the stock home page until the new one is ready": "Ocultar la portada original hasta que cargue la nueva", "Custom theme: background": "Tema propio: fondo", "Custom theme: surfaces": "Tema propio: superficies", "Custom theme: text": "Tema propio: texto", "Custom theme: secondary text": "Tema propio: texto secundario", "Text size, px": "Tamaño del texto, px", "System font": "Fuente del sistema", "Animations": "Animaciones", "Style Play Overlay buttons to match": "Adaptar los botones de Play Overlay", "Other pages": "Otras páginas", "Hide the sidebar everywhere": "Ocultar la barra lateral en todas partes", "Friends widget everywhere": "Panel de amigos en todas partes", "Hover cards everywhere": "Fichas emergentes en todas partes", "Panel on the game page": "Panel en la página del juego", "Private server button next to Play": "Botón de servidor privado junto a Jugar", "Roblox cards on other pages": "Fichas de Roblox en otras páginas", "Same as home": "Como en inicio", "Badge on thumbnail": "Etiqueta sobre la miniatura", "Leave as is": "No cambiar", "Convenience": "Comodidades", "Ctrl+K focuses Roblox search": "Ctrl+K abre el buscador de Roblox", "Game card when hovering a friend": "Ficha del juego al pasar sobre un amigo", "Game icon in the friend list": "Icono del juego en la lista de amigos", "Track playtime": "Contar el tiempo jugado", "“Updated” badge, days": "Etiqueta «Actualizado», días", "Game cache, minutes": "Caché de juegos, minutos", "Notify when a pinned friend comes online or switches games": "Avisar cuando un amigo fijado se conecte o cambie de juego", "Header": "Cabecera", "Centered search, sections on the left": "Buscador centrado, secciones a la izquierda", "@username under display name": "@usuario bajo el nombre", "Robux right after profile": "Robux justo después del perfil", "Menu on logo hover": "Menú al pasar sobre el logo", "Hide Charts": "Ocultar Charts", "Hide Marketplace": "Ocultar Marketplace", "Hide Create": "Ocultar Create", "Hide the Robux link": "Ocultar el enlace de Robux", "Hide notifications": "Ocultar notificaciones", "Hide balance": "Ocultar el saldo", "Page": "Página", "Hide the sidebar": "Ocultar la barra lateral", "Hide Roblox chat": "Ocultar el chat de Roblox", "Hide the “Set up your account” banner": "Ocultar el aviso «Set up your account»", "Hide the footer": "Ocultar el pie de página", "Home width, px (0 = full)": "Ancho de inicio, px (0 = completo)", "Custom CSS": "CSS propio", "Cards": "Fichas", "Shape on shelves": "Forma en las filas", "Size on shelves, px": "Tamaño en las filas, px", "Shape in Recommended": "Forma en Recomendados", "Minimum width in Recommended, px": "Ancho mínimo en Recomendados, px", "Gap between games, px": "Espacio entre juegos, px", "Corner radius, px": "Radio de esquinas, px", "Clean up titles": "Limpiar títulos", "Remove emoji and [tags]": "Quitar emojis y [etiquetas]", "Emoji only": "Solo emojis", "Title lines": "Líneas del título", "Show player count": "Mostrar jugadores", "Show rating": "Mostrar valoración", "Show number of ratings": "Mostrar número de valoraciones", "Show visits": "Mostrar visitas", "Friend avatars on games": "Avatares de amigos en los juegos", "Scroll shelves with the mouse wheel": "Desplazar filas con la rueda", "Hover card": "Ficha emergente", "Open on hover": "Abrir al pasar el cursor", "Delay, ms": "Retardo, ms", "Width, px": "Ancho, px", "Show description": "Mostrar descripción", "Exact date when older than, days": "Fecha exacta si supera, días", "Friends widget (settings are also in the Violentmonkey menu)": "Panel de amigos (ajustes también en el menú de Violentmonkey)", "Corner": "Esquina", "Right": "Derecha", "Left": "Izquierda", "Messages button": "Botón de mensajes", "Join button": "Botón Unirse", "Show offline friends": "Mostrar amigos desconectados", "Keep pinned friends on screen": "Mantener fijados en pantalla", "Pinned friends when offline": "Fijados desconectados", "Refresh statuses, seconds": "Actualizar estados, segundos", "Lists, comma separated": "Listas separadas por comas", "Close": "Cerrar", "Reset to defaults": "Restablecer", "Sections and order": "Bloques y orden", "Move up": "Subir", "Move down": "Bajar", "Individual buttons": "Botones por separado", "style": "estilo", "Outline style": "Delineado", "Contrast": "Contraste", "Own colors": "Colores propios", "Background (for own colors)": "Fondo (para colores propios)", "Text (for own colors)": "Texto (para colores propios)", "radius": "radio", "height": "altura", "Logo menu items": "Elementos del menú del logo", "Counted while at least one Roblox tab is open.": "Se cuenta mientras haya una pestaña de Roblox abierta.", "Hidden games": "Juegos ocultos", "Restore": "Restaurar", "Nothing is hidden yet.": "Aún no hay nada oculto.", "Export and import": "Exportar e importar", "Settings as JSON": "Ajustes en JSON", "Press Export, or paste previously saved text here": "Pulsa Exportar o pega aquí un texto guardado", "Export": "Exportar", "Import": "Importar", "Settings imported.": "Ajustes importados.", "This does not look like exported settings. Paste the whole text.": "Esto no parece una exportación. Pega el texto completo.", "FoxBlox settings": "Ajustes de FoxBlox", "Play later, With friends, Top": "Para luego, Con amigos, Top", "Another one": "Otro", "Joining a private server…": "Entrando en un servidor privado…", "Created a free private server, joining…": "Servidor privado gratuito creado, entrando…", "A free private server can’t be created here. Open the Servers tab.": "No se puede crear un servidor privado gratis aquí. Abre la pestaña Servers.", "Private server button (game page)": "Botón de servidor privado (página del juego)", "Join a private server or create a free one": "Entrar en un servidor privado o crear uno gratis", "Language (reloads the page)": "Idioma (recarga la página)", "Auto (browser)": "Automático (navegador)", "Continue": "Continuar", "Recommended For You": "Recomendados para ti", "Standout Games": "Juegos destacados", "Roblox Sponsored": "Patrocinado por Roblox", "Messages": "Mensajes"},
+    pt: {"Bookmarks": "Marcadores", "Random game": "Jogo aleatório", "Join (friend list)": "Entrar (lista de amigos)", "Play (in card)": "Jogar (no cartão)", "Card icon buttons": "Botões de ícone do cartão", "Filters and lists": "Filtros e listas", "Private server": "Servidor privado", "network": "rede", "Roblox opens this item only from the sidebar. Turn the sidebar on in settings.": "O Roblox só abre isso pela barra lateral. Ative-a nas configurações.", "Playing now": "Jogando agora", "Approval and number of ratings": "Aprovação e número de avaliações", "{n} visits": "{n} visitas", "Updated": "Atualizado", "Note": "Nota", "Game": "Jogo", "{name} is playing": "{name} está jogando", "New list": "Nova lista", "New list, press Enter to create": "Nova lista, pressione Enter para criar", "Games are still loading, try again in a few seconds.": "Os jogos ainda estão carregando; tente em alguns segundos.", "Launching: {name}": "Iniciando: {name}", "Game name": "Nome do jogo", "Filter by name": "Filtrar por nome", "Genre": "Gênero", "Any genre": "Qualquer gênero", "Rating": "Avaliação", "Any rating": "Qualquer avaliação", "{n}% and up": "{n}% ou mais", "Players online": "Jogadores online", "Any player count": "Qualquer número de jogadores", "{n}+": "{n}+", "Last update": "Última atualização", "Updated any time": "Atualizado a qualquer momento", "past week": "última semana", "past month": "último mês", "past 6 months": "últimos 6 meses", "Show more": "Mostrar mais", "All": "Todos", "Nothing matches these filters. Relax one of them.": "Nada corresponde a esses filtros. Afrouxe um deles.", "Could not load favorites. Reload the page.": "Não foi possível carregar os favoritos. Recarregue a página.", "This list has no games yet.": "Esta lista ainda não tem jogos.", "Join friend": "Entrar com o amigo", "Play": "Jogar", "Favorites": "Favoritos", "Bookmark": "Marcador", "Not interested": "Não tenho interesse", "Creator": "Criador", "Server": "Servidor", "up to {n} players": "até {n} jogadores", "Created": "Criado", "You played": "Você jogou", "Friends here": "Amigos aqui", "Playtime": "Tempo jogado", "Note about this game": "Nota sobre o jogo", "The description did not load.": "A descrição não carregou.", "No description.": "Sem descrição.", "Remove from Favorites": "Remover dos Favoritos", "Add to Favorites": "Adicionar aos Favoritos", "Favorites are unavailable": "Favoritos indisponíveis", "Roblox did not accept the favorite change. Try again later.": "O Roblox não aceitou a mudança nos favoritos. Tente mais tarde.", "Remove bookmark": "Remover marcador", "Add bookmark": "Adicionar marcador", "Game hidden. You can restore it in settings.": "Jogo ocultado. Você pode restaurá-lo nas configurações.", "Loading…": "Carregando…", "Create on the game page": "Criar na página do jogo", "Bookmarked": "Nos marcadores", "Bookmark it": "Salvar nos marcadores", "Hidden from recommendations": "Oculto das recomendações", "Join {name}": "Entrar com {name}", "Liked": "Aprovação", "Ratings": "Avaliações", "Visits": "Visitas", "In favorites": "Nos favoritos", "Your playtime": "Você jogou", "Pinned friends": "Amigos fixados", "Friends": "Amigos", "Settings": "Configurações", "Find a friend": "Buscar amigo", "Note, press Enter to save": "Nota, pressione Enter para salvar", "In game": "Jogando", "friends here: {n}": "amigos aqui: {n}", "In Studio": "No Studio", "Online": "Online", "Offline": "Offline", "Note about this friend": "Nota sobre o amigo", "Pin or unpin": "Fixar ou desafixar", "Join": "Entrar", "Roblox did not return the friend list. Retrying in 20 seconds.": "O Roblox não retornou a lista de amigos. Nova tentativa em 20 segundos.", "No one found": "Ninguém encontrado", "{name} is playing: {game}": "{name} está jogando: {game}", "{name} is online": "{name} está online", "a game": "um jogo", "Square": "Quadrado", "Theme": "Tema", "Same as Roblox": "Igual ao Roblox", "Dark": "Escuro", "Black (OLED)": "Preto (OLED)", "Violet": "Violeta", "Light": "Claro", "Forest": "Floresta", "Rose": "Rosa", "Custom": "Personalizado", "Override the theme accent with mine": "Usar minha cor de destaque", "Accent": "Destaque", "Card style": "Estilo dos cartões", "Flat": "Plano", "Panel": "Com fundo", "Outline": "Contorno", "Lift on hover": "Elevam ao passar", "Hide the stock home page until the new one is ready": "Ocultar a página original até a nova carregar", "Custom theme: background": "Tema próprio: fundo", "Custom theme: surfaces": "Tema próprio: superfícies", "Custom theme: text": "Tema próprio: texto", "Custom theme: secondary text": "Tema próprio: texto secundário", "Text size, px": "Tamanho do texto, px", "System font": "Fonte do sistema", "Animations": "Animações", "Style Play Overlay buttons to match": "Adaptar os botões do Play Overlay", "Other pages": "Outras páginas", "Hide the sidebar everywhere": "Ocultar a barra lateral em todo lugar", "Friends widget everywhere": "Painel de amigos em todo lugar", "Hover cards everywhere": "Cartões flutuantes em todo lugar", "Panel on the game page": "Painel na página do jogo", "Private server button next to Play": "Botão de servidor privado ao lado de Jogar", "Roblox cards on other pages": "Cartões do Roblox em outras páginas", "Same as home": "Como na página inicial", "Badge on thumbnail": "Selo sobre a miniatura", "Leave as is": "Não alterar", "Convenience": "Comodidades", "Ctrl+K focuses Roblox search": "Ctrl+K abre a busca do Roblox", "Game card when hovering a friend": "Cartão do jogo ao passar sobre um amigo", "Game icon in the friend list": "Ícone do jogo na lista de amigos", "Track playtime": "Contar o tempo jogado", "“Updated” badge, days": "Selo “Atualizado”, dias", "Game cache, minutes": "Cache de jogos, minutos", "Notify when a pinned friend comes online or switches games": "Avisar quando um amigo fixado entrar ou trocar de jogo", "Header": "Cabeçalho", "Centered search, sections on the left": "Busca centralizada, seções à esquerda", "@username under display name": "@usuário abaixo do nome", "Robux right after profile": "Robux logo após o perfil", "Menu on logo hover": "Menu ao passar sobre o logo", "Hide Charts": "Ocultar Charts", "Hide Marketplace": "Ocultar Marketplace", "Hide Create": "Ocultar Create", "Hide the Robux link": "Ocultar o link de Robux", "Hide notifications": "Ocultar notificações", "Hide balance": "Ocultar o saldo", "Page": "Página", "Hide the sidebar": "Ocultar a barra lateral", "Hide Roblox chat": "Ocultar o chat do Roblox", "Hide the “Set up your account” banner": "Ocultar o aviso “Set up your account”", "Hide the footer": "Ocultar o rodapé", "Home width, px (0 = full)": "Largura do início, px (0 = total)", "Custom CSS": "CSS próprio", "Cards": "Cartões", "Shape on shelves": "Formato nas fileiras", "Size on shelves, px": "Tamanho nas fileiras, px", "Shape in Recommended": "Formato em Recomendados", "Minimum width in Recommended, px": "Largura mínima em Recomendados, px", "Gap between games, px": "Espaço entre jogos, px", "Corner radius, px": "Raio dos cantos, px", "Clean up titles": "Limpar títulos", "Remove emoji and [tags]": "Remover emojis e [tags]", "Emoji only": "Só emojis", "Title lines": "Linhas do título", "Show player count": "Mostrar jogadores", "Show rating": "Mostrar avaliação", "Show number of ratings": "Mostrar número de avaliações", "Show visits": "Mostrar visitas", "Friend avatars on games": "Avatares de amigos nos jogos", "Scroll shelves with the mouse wheel": "Rolar fileiras com a roda", "Hover card": "Cartão flutuante", "Open on hover": "Abrir ao passar o cursor", "Delay, ms": "Atraso, ms", "Width, px": "Largura, px", "Show description": "Mostrar descrição", "Exact date when older than, days": "Data exata quando passar de, dias", "Friends widget (settings are also in the Violentmonkey menu)": "Painel de amigos (ajustes também no menu do Violentmonkey)", "Corner": "Canto", "Right": "Direita", "Left": "Esquerda", "Messages button": "Botão de mensagens", "Join button": "Botão Entrar", "Show offline friends": "Mostrar amigos offline", "Keep pinned friends on screen": "Manter fixados na tela", "Pinned friends when offline": "Fixados offline", "Refresh statuses, seconds": "Atualizar status, segundos", "Lists, comma separated": "Listas separadas por vírgulas", "Close": "Fechar", "Reset to defaults": "Restaurar padrão", "Sections and order": "Blocos e ordem", "Move up": "Subir", "Move down": "Descer", "Individual buttons": "Botões individuais", "style": "estilo", "Outline style": "Delineado", "Contrast": "Contraste", "Own colors": "Cores próprias", "Background (for own colors)": "Fundo (para cores próprias)", "Text (for own colors)": "Texto (para cores próprias)", "radius": "raio", "height": "altura", "Logo menu items": "Itens do menu do logo", "Counted while at least one Roblox tab is open.": "Contado enquanto houver uma aba do Roblox aberta.", "Hidden games": "Jogos ocultos", "Restore": "Restaurar", "Nothing is hidden yet.": "Nada oculto ainda.", "Export and import": "Exportar e importar", "Settings as JSON": "Configurações em JSON", "Press Export, or paste previously saved text here": "Clique em Exportar ou cole aqui um texto salvo", "Export": "Exportar", "Import": "Importar", "Settings imported.": "Configurações importadas.", "This does not look like exported settings. Paste the whole text.": "Isto não parece uma exportação. Cole o texto inteiro.", "FoxBlox settings": "Configurações do FoxBlox", "Play later, With friends, Top": "Jogar depois, Com amigos, Top", "Another one": "Outro", "Joining a private server…": "Entrando em um servidor privado…", "Created a free private server, joining…": "Servidor privado gratuito criado, entrando…", "A free private server can’t be created here. Open the Servers tab.": "Não dá para criar um servidor privado grátis aqui. Abra a aba Servers.", "Private server button (game page)": "Botão de servidor privado (página do jogo)", "Join a private server or create a free one": "Entrar em um servidor privado ou criar um grátis", "Language (reloads the page)": "Idioma (recarrega a página)", "Auto (browser)": "Automático (navegador)", "Continue": "Continuar", "Recommended For You": "Recomendados para você", "Standout Games": "Jogos em destaque", "Roblox Sponsored": "Patrocinado pelo Roblox", "Messages": "Mensagens"},
+  };
+  const browserLocales = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
+  const detected = browserLocales.map((l) => l.slice(0, 2).toLowerCase()).find((l) => l === 'en' || I18N[l]) || 'en';
+  const LANG = cfg.lang === 'auto' ? detected : cfg.lang;
+  // words (relative time, compact numbers) follow the UI language, calendar dates follow the browser
+  const LOCALE = browserLocales.find((l) => l.toLowerCase().startsWith(LANG)) || LANG;
+  const DATE_LOCALE = cfg.lang === 'auto' ? browserLocales[0] : LOCALE;
+  const t = (key, vars = {}) => Object.entries(vars).reduce((out, [k, v]) => out.replace(`{${k}}`, () => v), I18N[LANG]?.[key] || key);
+  const SECTION_NAMES = {
+    continue: t('Continue'), favorites: t('Favorites'), bookmarks: t('Bookmarks'),
+    recommended: t('Recommended For You'), standout: t('Standout Games'), sponsor: t('Roblox Sponsored'),
+  };
+  const BUTTONS = {
+    friends: [t('Friends'), '.r2 .r2-fab[data-a="friends"]', 'roblox', 40],
+    messages: [t('Messages'), '.r2 [data-a="msg"] .r2-fab', 'roblox', 40],
+    join: [t('Join (friend list)'), '.r2 .r2-friend button[data-a="join"]', 'roblox', 30],
+    play: [t('Play (in card)'), '.r2 button[data-a="play"]', 'accent', 36],
+    private: [t('Private server button (game page)'), '.r2.r2-private', 'roblox', 40],
+    actions: [t('Card icon buttons'), '.r2 .r2-actions button:not([data-a="play"])', 'roblox', 36],
+    filters: [t('Filters and lists'), '.r2 .r2-head > select, .r2 .r2-head > input, .r2 .r2-head > button, .r2 .r2-sec > button, .r2 .r2-lists > button', 'roblox', 34],
+  };
+  const btnCfg = (k) => ({ look: BUTTONS[k][2], bg: '#335fff', color: '#ffffff', radius: 8, height: BUTTONS[k][3], ...cfg.btn[k] });
+  cfg.order = [...new Set([...cfg.order, ...SECTION_KEYS])].filter((k) => SECTION_KEYS.includes(k));
+
+  let bookmarks = read('bookmarks', {});
+  let hidden = read('hidden', {});
+  let lastPlayed = read('lastPlayed', {});
+  let pins = read('pins', []);
+  const filters = Object.assign({ genre: '', rating: 0, online: 0, days: 0, text: '' }, read('filters', {}));
+  filters.text = '';
+
+  // Roblox switches pages without reloading, so the route is evaluated every time
+  const isHome = () => /^(\/[a-z]{2})?\/home/i.test(location.pathname);
+  const gamePid = () => location.pathname.match(/^(?:\/[a-z]{2})?\/games\/(\d+)/i)?.[1];
+  const THEMES = { // background, surface, text, muted, is dark, accent
+    dark: ['#111216', '#272a31', '#f4f5f6', '#a9adb6', true],
+    black: ['#000000', '#17181b', '#eeeff1', '#94979f', true],
+    nord: ['#2e3440', '#3b4252', '#eceff4', '#b4bccb', true],
+    violet: ['#17131f', '#2b2438', '#f3eefc', '#aea3c2', true],
+    light: ['#f7f7f8', '#e9eaed', '#202227', '#62666f', false],
+    steam: ['#1b2838', '#2a475e', '#dfe6ec', '#8f98a0', true, '#1a9fff'],
+    discord: ['#313338', '#2b2d31', '#f2f3f5', '#949ba4', true, '#5865f2'],
+    vk: ['#141414', '#222222', '#e1e3e6', '#828282', true, '#0077ff'],
+    dracula: ['#282a36', '#3a3d4e', '#f8f8f2', '#a9adc6', true, '#bd93f9'],
+    mocha: ['#1e1e2e', '#313244', '#cdd6f4', '#a6adc8', true, '#89b4fa'],
+    tokyo: ['#1a1b26', '#292e42', '#c0caf5', '#8890b5', true, '#7aa2f7'],
+    gruvbox: ['#282828', '#3c3836', '#ebdbb2', '#a89984', true, '#d79921'],
+    forest: ['#101a14', '#1f3027', '#e4efe7', '#95ab9c', true, '#2f9e63'],
+    rose: ['#fff5f7', '#fbe3e9', '#3d2029', '#8a6470', false, '#d6336c'],
+  };
+  let userMeta = {}, me;
+  const games = new Map(Object.entries(read('gameCache', {}))); // universeId -> data (cache)
+  const images = new Map(Object.entries(read('imageCache', {})).filter(([, v]) => Date.now() - v[1] < 864e5).map(([k, v]) => [k, v[0]]));
+  let notes = read('notes', {}); // "g:uid" or "u:id" -> text
+  let playtime = read('playtime', {}); // uid -> ms
+  Object.values(bookmarks).forEach((b) => { if (!b.lists) { b.lists = b.tag ? [b.tag] : []; delete b.tag; } });
+
+  /* ═════════ Utilities ═════════ */
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+  const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
+  const short = new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 });
+  const num = (n) => (n == null ? '—' : short.format(n));
+  const el = (tag, cls, html) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  };
+  const setHtml = (e, html) => { if (e.dataset.h !== html) { e.dataset.h = html; e.innerHTML = html; } };
+  const setChildren = (parent, nodes) => {
+    if (nodes.length === parent.children.length && nodes.every((n, i) => parent.children[i] === n)) return;
+    parent.replaceChildren(...nodes);
+  };
+  const ICONS = {
+    play: '<path d="M7 4v16l13-8z" fill="currentColor"/>',
+    star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/>',
+    mark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    pin: '<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>',
+    gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    hide: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
+  };
+  const icon = (n) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
+
+  function cleanText(s) {
+    if (cfg.cleanTitles === 'off') return String(s || '');
+    let out = String(s || '').replace(/(?![©®™])\p{Extended_Pictographic}|[\uFE0F\u200D\u20E3]|\p{Regional_Indicator}|\p{Emoji_Modifier}/gu, '');
+    if (cfg.cleanTitles === 'tags') out = out.replace(/\[[^\]]*\]|【[^】]*】/g, '');
+    out = out.replace(/([!?.~=\-_*|•])\1{2,}/g, '$1').replace(/[ \t]{2,}/g, ' ').trim();
+    return out.replace(/^[\s|:\-–—]+|[\s|:\-–—]+$/g, '') || String(s).trim();
+  }
+
+  let csrf = '', active = 0, pausedUntil = 0;
+  const queue = [];
+  async function slot() {
+    while (active >= 3) await new Promise((f) => queue.push(f));
+    active++;
+  }
+  async function api(url, body) {
+    for (let attempt = 0; ; attempt++) {
+      if (pausedUntil > Date.now()) await sleep(pausedUntil - Date.now());
+      await slot();
+      let r;
+      try {
+        const opt = { credentials: 'include', headers: {} };
+        if (body !== undefined) {
+          csrf ||= document.querySelector('meta[name="csrf-token"]')?.dataset.token || '';
+          Object.assign(opt, { method: 'POST', body: JSON.stringify(body) });
+          opt.headers = { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf };
+        }
+        r = await fetch(url, opt);
+      } catch (e) {
+        if (attempt >= 3) throw e;
+      } finally {
+        active--;
+        queue.shift()?.();
+      }
+      if (r?.ok) return r.json();
+      const token = r?.headers.get('x-csrf-token');
+      if (r?.status === 403 && token && attempt < 2) { csrf = token; continue; }
+      if (r && ![429, 500, 502, 503].includes(r.status)) throw new Error(`HTTP ${r.status}`);
+      if (attempt >= 5) throw new Error(`HTTP ${r?.status || t('network')}`);
+      const wait = (+r?.headers.get('retry-after') || Math.min(30, 2 ** attempt)) * 1000 + Math.random() * 500;
+      if (r?.status === 429) pausedUntil = Date.now() + wait;
+      await sleep(wait);
+    }
+  }
+
+  function toast(msg) {
+    const t = el('div', 'r2 r2-toast', esc(msg));
+    document.body.append(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  const fullDate = (iso) => new Date(iso).toLocaleString(DATE_LOCALE, { dateStyle: 'long', timeStyle: 'short' });
+  const rtf = new Intl.RelativeTimeFormat(LOCALE);
+  function relDate(iso) {
+    const sec = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+    if (sec > cfg.fullDateAfter * 86400) return new Date(iso).toLocaleDateString(DATE_LOCALE, { dateStyle: 'medium' });
+    const [size, unit] = [[31536000, 'year'], [2592000, 'month'], [86400, 'day'], [3600, 'hour'], [60, 'minute']]
+      .find(([s]) => sec >= s) || [1, 'second'];
+    return rtf.format(-Math.floor(sec / size), unit);
+  }
+
+  /* ═════════ Loading queue: one batch at a time to avoid HTTP 429 ═════════ */
+  const waiting = new Map(); // uid -> promise
+  let chain = Promise.resolve();
+  const fresh = (g) => g && Date.now() - g.at < cfg.cacheMin * 60e3;
+  function fetchGames(uids) {
+    const need = [...new Set(uids)].filter((u) => !fresh(games.get(u)) && !waiting.has(u));
+    for (const part of chunk(need, 50)) {
+      const job = chain.then(async () => {
+        try {
+          const q = part.join(',');
+          const [info, votes] = await Promise.all([
+            api(`https://games.roblox.com/v1/games?universeIds=${q}`),
+            api(`https://games.roblox.com/v1/games/votes?universeIds=${q}`),
+          ]);
+          const v = new Map(votes.data.map((x) => [x.id, x]));
+          info.data.forEach((g) => games.set(String(g.id), { ...g, votes: v.get(g.id), at: Date.now() }));
+          part.forEach((u) => waiting.delete(u));
+          cacheSoon();
+          schedule();
+          await sleep(250);
+        } catch (e) {
+          console.warn('[FoxBlox] games:', e);
+          setTimeout(() => part.forEach((u) => waiting.delete(u)), 20000);
+        }
+      });
+      chain = job;
+      part.forEach((u) => waiting.set(u, job));
+    }
+    return Promise.all(uids.map((u) => waiting.get(u)));
+  }
+  let saveTimer;
+  function saveCache() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    write('gameCache', Object.fromEntries([...games].filter(([, g]) => fresh(g)).sort((a, b) => a[1].at - b[1].at).slice(-800)
+      .map(([k, g]) => [k, { ...g, description: (g.description || '').slice(0, 2000) }])));
+    write('imageCache', Object.fromEntries([...images].filter(([, v]) => v).slice(-1500).map(([k, v]) => [k, [v, Date.now()]])));
+  }
+  const cacheSoon = () => { saveTimer ||= setTimeout(saveCache, 3000); };
+  addEventListener('pagehide', saveCache);
+
+  const imagePending = new Set();
+  async function fetchImages(uids, shape) {
+    const need = uids.filter((u) => !images.has(`${u}:${shape}`) && !imagePending.has(`${u}:${shape}`));
+    need.forEach((u) => imagePending.add(`${u}:${shape}`));
+    for (const part of chunk(need, 50)) {
+      try {
+        const q = part.join(',');
+        if (shape === 'wide') {
+          const r = await api(`https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds=${q}&countPerUniverse=1&defaults=true&size=384x216&format=Png`);
+          r.data.forEach((x) => images.set(`${x.universeId}:wide`, x.thumbnails?.[0]?.imageUrl || ''));
+        } else {
+          const r = await api(`https://thumbnails.roblox.com/v1/games/icons?universeIds=${q}&size=256x256&format=Png`);
+          r.data.forEach((x) => images.set(`${x.targetId}:square`, x.imageUrl || ''));
+        }
+        cacheSoon();
+        schedule();
+      } catch (e) { console.warn('[FoxBlox] images:', e); }
+      part.forEach((u) => imagePending.delete(`${u}:${shape}`));
+    }
+  }
+
+  /* ═════════ Launching ═════════ */
+  function launch(method, args, query) {
+    let L = null;
+    try { L = unsafeWindow.Roblox?.GameLauncher; } catch { /* no access to the page context */ }
+    if (L?.[method]) L[method](...args);
+    else location.href = `roblox://experiences/start?${query}`;
+  }
+  const markPlayed = (uid) => { lastPlayed[uid] = Date.now(); write('lastPlayed', lastPlayed); };
+
+  /* ═════════ Styles ═════════ */
+  const style = document.createElement('style');
+  document.documentElement.append(style);
+  const palette = () => (cfg.theme === 'custom' ? [cfg.cBg, cfg.cSoft, cfg.cText, cfg.cMute, null] : THEMES[cfg.theme]);
+  function themeCss() {
+    const p = palette();
+    if (!p) return '';
+    const [bg, soft, text, mute, , acc] = p;
+    return `html { background:${bg} !important; }
+    ${acc && !cfg.ownAccent ? `body, body.dark-theme, body.light-theme { --r2-acc:${acc}; }` : ''}
+    body, body.dark-theme, body.light-theme { --r2-bg:${bg}; --r2-soft:${soft}; --r2-hover:color-mix(in srgb, ${soft} 85%, ${text}); --r2-text:${text}; --r2-mute:${mute}; --r2-line:color-mix(in srgb, ${text} 15%, transparent); }
+    body, #wrap, #container-main, #content, #header .container-fluid, #header .navbar, #left-navigation-container, footer.container-footer, .section-content { background-color:${bg} !important; }
+    body, #header a, h1, h2, h3, h4, h5, .game-card-name, .game-name-title { color:${text} !important; }
+    #header .input-field, #header .form-control, #header .input-group { background-color:${soft} !important; color:${text} !important; }`;
+  }
+  let wasDark = null;
+  // switch native Roblox components together with the theme
+  function applyThemeClass() {
+    if (!document.body) return;
+    wasDark ??= document.body.classList.contains('dark-theme');
+    const p = palette();
+    let dark = p ? p[4] : wasDark;
+    if (dark === null) dark = parseInt(cfg.cBg.slice(1, 3), 16) * 0.3 + parseInt(cfg.cBg.slice(3, 5), 16) * 0.6 + parseInt(cfg.cBg.slice(5, 7), 16) * 0.1 < 128;
+    const c = document.body.classList;
+    if (c.contains('dark-theme') !== dark) c.toggle('dark-theme', dark);
+    if (c.contains('light-theme') === dark) c.toggle('light-theme', !dark);
+  }
+  function applyStyle() {
+    const css = `
+  :root { --r2-bg:#fff; --r2-soft:#1b25450f; --r2-hover:#1b25451f; --r2-text:#202227; --r2-mute:#62666f; --r2-line:#1b25451f; --r2-acc:${cfg.accent}; --r2-on:#00a85a; }
+  body.dark-theme { --r2-bg:#191b1f; --r2-soft:#d0d9fb1f; --r2-hover:#d0d9fb33; --r2-text:#f7f7f8; --r2-mute:#bcbec8; --r2-line:#d0d9fb26; }
+  ${themeCss()}
+  .r2, .r2 *, .r2 *::before, .r2 *::after { box-sizing:border-box; }
+  .r2 [hidden], .r2[hidden] { display:none !important; }
+  .r2 { color:var(--r2-text); font-size:${cfg.fontSize}px; line-height:1.35; }
+  .r2 h2, .r2 h3 { margin:0; padding:0; color:inherit; line-height:1.3; float:none; }
+  .r2 h2 { font-size:20px; } .r2 h3 { font-size:17px; }
+  .r2 a { color:inherit; text-decoration:none; }
+  .r2 button, .r2 select, .r2 input, .r2 textarea { box-shadow:none; font:inherit; color:inherit; margin:0; line-height:1.3; }
+  .r2 button, .r2 select, .r2 input:not([type=checkbox]):not([type=color]):not([type=range]), .r2 textarea { background:var(--r2-soft); border:1px solid transparent; border-radius:8px; padding:7px 11px; }
+  .r2 button { min-height:36px; font-weight:600; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  .r2 button:hover { background:var(--r2-hover); }
+  .r2 button.r2-primary { background:var(--r2-acc); color:#fff; }
+  .r2 button[aria-pressed="true"] { border-color:var(--r2-acc); }
+  .r2 input[type=search], .r2 textarea { box-sizing:border-box !important; max-width:100% !important; }
+  .r2 :focus-visible { outline:2px solid var(--r2-acc); outline-offset:1px; }
+
+  ${cfg.hideSidebar && (isHome() || cfg.sidebarAll) ? `#left-navigation-container, #header-menu-icon .menu-button { display:none !important; }
+  .wrap, #wrap #container-main, #wrap footer.container-footer { margin-left:0 !important; }
+  #wrap #container-main { box-sizing:border-box; width:100% !important; max-width:100% !important; padding-left:24px; padding-right:24px; }` : ''}
+  ${isHome() ? `#container-main #content, #HomeContainer { width:100% !important; max-width:${cfg.maxWidth ? cfg.maxWidth + 'px' : 'none'} !important; margin:0 auto !important; float:none !important; }` : ''}
+  #HomeContainer > .section, .friend-carousel-container { display:none !important; }
+  ${cfg.hideChat ? '#chat-container { display:none !important; }' : ''}
+  ${cfg.hideAccountBanner ? '.r2-account { display:none !important; }' : ''}
+  body { padding-bottom:110px; }
+  ${cfg.hideFooter ? 'footer.container-footer { display:none !important; }' : ''}
+  ${[['hideCharts', '#header .rbx-navbar a[href*="/charts"], #header .rbx-navbar a[href*="/discover"]'], ['hideMarket', '#header .rbx-navbar a[href*="/catalog"]'],
+    ['hideCreate', '#header .rbx-navbar a[href*="create.roblox.com"], #header .rbx-navbar a[href*="/develop"]'], ['hideRobuxLink', '#header .rbx-navbar a[href*="/upgrades/robux"]'],
+    ['hideBell', '#navbar-stream'], ['hideRobux', '#navbar-robux']].filter(([k]) => cfg[k]).map(([, q]) => `${q} { display:none !important; }`).join('\n')}
+  ${cfg.styleRpo ? `body { --rpo-priv-bg:#4a4e58; --rpo-priv-hover-bg:#5a5f6b; --rpo-priv-color:#fff; --rpo-priv-avail-bg:var(--r2-acc); --rpo-btn-radius:${cfg.radius}px; --rpo-btn-height:36px; --rpo-toast-bg:var(--r2-bg); --rpo-toast-info:var(--r2-acc); }` : ''}
+  ${cfg.animations ? '.r2-thumb img { transition:filter .15s; } .r2-card:hover .r2-thumb img { filter:brightness(1.08); } .r2-pop { animation:r2-in .12s ease-out; } @keyframes r2-in { from { opacity:0; transform:scale(.97); } }' : ''}
+  .r2-badges { position:absolute; left:4px; top:4px; z-index:1; padding:1px 6px; border-radius:6px; background:#000b; color:#fff; font:600 11px/1.6 inherit; pointer-events:none; }
+  .r2-dim { opacity:.25; }
+  .r2-gamebar { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; width:100%; clear:both; }
+  .r2-palette { align-items:flex-start; padding-top:12vh; }
+  .r2-palette .r2-dialog { padding:8px; gap:6px; }
+  .r2-palette input { width:100%; }
+  .r2-results { overflow-y:auto; max-height:50vh; }
+  .r2 .r2-results a { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; border-radius:8px; }
+  .r2-results a.on, .r2-results a:hover { background:var(--r2-soft); }
+  .r2-results small { color:var(--r2-mute); }
+  /* native blocks stay in the DOM as a data source and for lazy loading */
+  .r2-source { visibility:hidden !important; width:100% !important; max-width:100% !important; height:1px !important; min-height:0 !important; overflow:hidden !important; margin:0 !important; padding:0 !important; }
+
+  @media (min-width:1200px) { ${cfg.centerSearch ? `
+    #header .container-fluid { display:flex !important; align-items:center; position:relative; height:100%; }
+    #header .rbx-navbar-header, #header .rbx-navbar-right, #header ul.rbx-navbar { display:flex !important; align-items:center; height:100%; margin-top:0 !important; margin-bottom:0 !important; }
+    #header .rbx-navbar-header { float:none; flex:none; width:auto !important; }
+    #header ul.rbx-navbar.hidden-xs { float:none; flex:none; width:auto !important; margin:0 auto 0 12px !important; display:flex !important; }
+    #header ul.rbx-navbar.hidden-md { display:none !important; }
+    #header .navbar-search { position:absolute !important; left:0; right:0; top:0; bottom:0; margin:auto !important; height:fit-content; transform:none !important; width:min(520px, 32vw) !important; padding:0 !important; float:none; }
+    #header .rbx-navbar-right { float:none; flex:none; margin-left:auto !important; width:auto !important; }` : ''} }
+  #header .rbx-navbar-icon-group { display:flex !important; align-items:center; }
+  ${cfg.robuxByProfile ? `#header .rbx-navbar-icon-group > li { order:5; } #header .rbx-navbar-icon-group > li.age-bracket-label { order:1; }
+  #header .rbx-navbar-icon-group > #navbar-robux { order:2; margin-right:8px; } #header .rbx-navbar-icon-group > #navbar-stream { order:3; }` : ''}
+  ${cfg.showUsername ? `#header .age-bracket-label-username { display:none !important; }
+  .r2-user { display:inline-flex; flex-direction:column; line-height:1.15; margin-left:6px; text-align:left; font-size:14px; max-width:160px; }
+  .r2-user span, .r2-user small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .r2-user small { font-size:11px; opacity:.65; }` : '.r2-user { display:none; }'}
+  ${cfg.logoMenu ? '#nav-logo-link::after { content:""; display:inline-block; vertical-align:middle; margin-left:6px; border:4px solid transparent; border-top-color:currentColor; transform:translateY(2px); opacity:.5; }' : ''}
+
+  .r2-root { display:flex; flex-direction:column; gap:28px; width:100%; min-width:0; padding-top:8px; }
+  .r2-sec { min-width:0; }
+  .r2-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; }
+  .r2-head h2 { margin-right:8px; }
+  .r2-shelf { display:flex; gap:${cfg.gap}px; overflow-x:auto; padding-bottom:10px; scrollbar-width:thin; }
+  .r2-shelf > .r2-card { flex:0 0 ${cfg.shelfShape === 'wide' ? cfg.shelfSize * 1.7 : cfg.shelfSize}px; }
+  .r2-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(${cfg.gridSize}px,100%), 1fr)); gap:${cfg.gap + 4}px ${cfg.gap}px; }
+  .r2-card { min-width:0; display:block; }
+  .r2-thumb { position:relative; display:block; border-radius:${cfg.radius}px; overflow:hidden; background:var(--r2-soft); aspect-ratio:1; }
+  .r2-thumb.wide { aspect-ratio:16/9; }
+  .r2-thumb > img { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .r2-faces { position:absolute; left:6px; bottom:6px; display:flex; }
+  .r2-faces img { width:24px; height:24px; border-radius:50%; background:var(--r2-soft); border:2px solid var(--r2-on); margin-right:-6px; }
+  .r2-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:${cfg.titleLines}; overflow:hidden; margin-top:6px; font-weight:600; overflow-wrap:anywhere; height:${cfg.titleLines * 1.35}em; }
+  .r2-meta { font-size:12px; color:var(--r2-mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; height:1.35em; }
+  .r2-meta b { font-weight:600; color:var(--r2-text); }
+  .r2-meta span + span { margin-left:10px; }
+  .r2-meta .on::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--r2-on); margin-right:4px; }
+  .r2-empty { color:var(--r2-mute); padding:8px 0; }
+
+  .r2-pop { position:absolute; z-index:10000; display:grid; grid-template-columns:minmax(0,11fr) minmax(0,9fr); background:var(--r2-bg); border:1px solid var(--r2-line); border-radius:${cfg.radius + 4}px; box-shadow:0 12px 32px #0006; overflow:hidden; }
+  .r2-pop.narrow { grid-template-columns:minmax(0,1fr); }
+  .r2-gallery { position:relative; display:block; aspect-ratio:16/9; background:var(--r2-soft); }
+  .r2-gallery img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .r2-dots { position:absolute; left:8px; right:8px; bottom:6px; display:flex; gap:3px; }
+  .r2-dots i { flex:1; height:3px; border-radius:2px; background:#ffffff59; } .r2-dots i.on { background:#fff; }
+  .r2-media { position:relative; }
+  .r2-main { padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .r2-main h3 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; height:2.6em; }
+  .r2-actions { display:flex; gap:6px; }
+  .r2-actions .r2-primary { flex:1; }
+  .r2-side { position:relative; border-left:1px solid var(--r2-line); }
+  .narrow .r2-side { border:0; height:220px; }
+  .r2-side > div { position:absolute; inset:0; padding:12px; display:flex; flex-direction:column; gap:10px; overflow-y:auto; scrollbar-width:thin; }
+  .r2-side > div > * { flex:none; }
+  .r2-side dl { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; margin:0; font-size:13px; }
+  .r2-side dt { color:var(--r2-mute); font-weight:400; } .r2-side dd { margin:0; }
+  .r2-side > div > .r2-desc { flex:1 0 70px; height:70px; overflow-y:auto; white-space:pre-line; overflow-wrap:anywhere; color:var(--r2-mute); font-size:13px; scrollbar-width:thin; overscroll-behavior:contain; }
+  .r2-servers { position:absolute; left:0; right:0; top:0; z-index:2; display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px; max-height:100%; overflow:auto; padding:10px; background:var(--r2-bg); }
+
+  .r2-menu { position:fixed; z-index:100001; min-width:210px; padding:6px; background:var(--r2-bg); border:1px solid var(--r2-line); border-radius:10px; box-shadow:0 10px 28px #0005; }
+  .r2-menu a, .r2 .r2-menu button, .r2-menu.r2 button { display:block; width:100%; text-align:left; background:none; border:0; padding:8px 12px; border-radius:6px; font-size:15px; }
+  .r2-menu a:hover, .r2-menu.r2 button:hover { background:var(--r2-soft); }
+
+  .r2-dock { position:fixed; ${cfg.dockSide}:16px; bottom:16px; z-index:10001; width:340px; max-width:calc(100vw - 32px); display:flex; flex-direction:column; align-items:${cfg.dockSide === 'left' ? 'flex-start' : 'flex-end'}; gap:8px; pointer-events:none; }
+  .r2-dock > * { pointer-events:auto; }
+  .r2-panel { width:100%; background:var(--r2-bg); border:1px solid var(--r2-line); border-radius:12px; box-shadow:0 10px 28px #0005; padding:8px; }
+  .r2-panel .r2-head { justify-content:space-between; margin:0 0 6px; padding:0 4px; font-weight:600; }
+  .r2 .r2-panel input[type=search] { display:block; width:100% !important; height:36px; margin:0 0 6px !important; }
+  .r2-list { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+  .r2-friend { display:flex; align-items:center; gap:8px; padding:5px 4px; border-radius:8px; }
+  .r2-friend:hover { background:var(--r2-soft); }
+  .r2-friend.off { opacity:.5; } .r2-friend.off:hover { opacity:1; }
+  .r2-friend > img { width:36px; height:36px; flex:none; border-radius:50%; background:var(--r2-soft); }
+  .r2-who { position:relative; flex:1; min-width:0; display:flex; }
+  .r2-who > a { flex:1; min-width:0; }
+  .r2-acts { position:absolute; right:0; top:0; bottom:0; display:flex; align-items:center; gap:2px; opacity:0; pointer-events:none; background:linear-gradient(var(--r2-soft), var(--r2-soft)), var(--r2-bg); border-radius:8px; }
+  .r2-friend:hover .r2-acts, .r2-acts:focus-within { opacity:1; pointer-events:auto; }
+  .r2-friend a span, .r2-friend a small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .r2-friend small { font-size:12px; color:var(--r2-mute); } .r2-friend.game small { color:var(--r2-on); }
+  .r2 .r2-friend button { padding:5px 8px; }
+  .r2 .r2-friend .pin { background:none; min-height:28px; padding:2px 6px; }
+  .r2 .r2-fab { background:var(--r2-bg); border:1px solid var(--r2-line); min-width:120px; box-shadow:0 2px 10px #0004; }
+  .r2 .r2-fab:hover { background:linear-gradient(var(--r2-soft), var(--r2-soft)), var(--r2-bg); }
+  .r2-badge { color:#fff; min-width:18px; padding:0 5px; border-radius:9px; background:#d4303f; font-size:12px; text-align:center; }
+
+  .r2-veil { position:fixed; inset:0; z-index:100002; background:#0009; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .r2-dialog { width:min(580px,100%); max-height:88vh; display:flex; flex-direction:column; background:var(--r2-bg); border-radius:14px; overflow:hidden; }
+  .r2-dialog > header, .r2-dialog > footer { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--r2-line); }
+  .r2-dialog > footer { border:0; border-top:1px solid var(--r2-line); justify-content:flex-end; }
+  .r2-dialog > header h3 { margin-right:auto; }
+  .r2-dialog > section { overflow-y:auto; padding:8px 16px 16px; }
+  .r2-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 0; margin:0; font-weight:400; }
+  .r2-row > select, .r2 .r2-row > input[type=text], .r2 .r2-row > input[type=number] { width:220px; }
+  .r2-row input[type=checkbox] { width:18px; height:18px; accent-color:var(--r2-acc); }
+  .r2-dialog textarea { width:100%; height:110px; font-size:12px; }
+  .r2-toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:100003; max-width:90vw; background:#202227; color:#fff; padding:10px 16px; border-radius:8px; }
+  `;
+    const looks = { roblox: ['var(--r2-soft)', 'var(--r2-text)', 'transparent'], accent: ['var(--r2-acc)', '#fff', 'transparent'],
+      outline: ['transparent', 'var(--r2-text)', 'var(--r2-line)'], white: ['var(--r2-text)', 'var(--r2-bg)', 'transparent'] };
+    const buttons = Object.entries(BUTTONS).map(([k, [, sel]]) => {
+      const b = btnCfg(k), [bg, color, line] = looks[b.look] || [b.bg, b.color, 'transparent'];
+      return `${sel} { background:linear-gradient(${bg}, ${bg}), var(--r2-bg) !important; color:${color} !important; border:1px solid ${line} !important; border-radius:${b.radius}px !important; height:${b.height}px !important; min-height:${b.height}px !important; }`;
+    }).join('\n');
+    const cardStyles = { flat: '', panel: '.r2-card { background:var(--r2-soft); border-radius:' + (cfg.radius + 4) + 'px; padding:8px; }',
+      outline: '.r2-card { border:1px solid var(--r2-line); border-radius:' + (cfg.radius + 4) + 'px; padding:7px; }',
+      lift: '.r2-card { transition:transform .15s; } .r2-card:hover { transform:translateY(-4px); } .r2-thumb { box-shadow:0 6px 14px #0006; } .r2-shelf { padding-top:6px; }' };
+    const extra = `
+  .r2-tag { position:absolute; right:6px; top:6px; padding:1px 7px; border-radius:6px; background:var(--r2-acc); color:#fff; font-size:11px; font-weight:600; }
+  .r2-noted { position:absolute; right:6px; bottom:6px; padding:1px 7px; border-radius:6px; background:#000b; color:#fff; font-size:11px; }
+  .r2-lists { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .r2 .r2-lists input { width:130px; height:34px; padding:4px 10px; }
+  .r2 textarea.r2-note { width:100%; height:64px; flex:none; resize:vertical; font-size:13px; }
+  .r2-friend .r2-game { width:36px; height:36px; flex:none; border-radius:6px; object-fit:cover; background:var(--r2-soft); }
+  .r2-pop { z-index:10002; }
+  .r2-randombox { display:flex; flex-direction:column; gap:8px; align-items:center; max-height:100%; overflow:auto; }
+  .r2 .r2-randombox > button { background:var(--r2-bg); }
+  .r2-nat-hidden { display:none !important; }
+  .r2-nat-meta { white-space:nowrap; }
+  .r2-badges { white-space:nowrap; }
+  .r2.r2-private { display:flex; width:100%; margin:6px 0; align-items:center; justify-content:center; gap:8px; font-weight:600; cursor:pointer; }
+  .r2-gamepanel { clear:both; width:100%; margin:12px 0; padding:14px; border:1px solid var(--r2-line); border-radius:12px; display:grid; gap:12px; }
+  .r2-stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px,1fr)); gap:8px; }
+  .r2-stats div { background:var(--r2-soft); border-radius:8px; padding:8px 10px; } .r2-stats small { display:block; color:var(--r2-mute); } .r2-stats b { font-size:17px; }
+  .r2-here { display:flex; flex-wrap:wrap; gap:8px; }
+  ${cfg.hideUntilReady && isHome() ? 'html:not(.r2-ready) .game-home-page-container { opacity:0; }' : ''}
+  ${cardStyles[cfg.cardStyle] || ''}
+  ${buttons}`;
+    const full = css + extra + (cfg.systemFont ? '\nbody, body * { font-family:system-ui, "Segoe UI", sans-serif !important; }' : '') + '\n' + cfg.customCss;
+    if (style) style.textContent = full;
+    applyThemeClass();
+  }
+
+  /* ═════════ Header ═════════ */
+  const navLabel = (e) => e.textContent.replace(/\s+/g, ' ').replace(/\s*\d+\+?$/, '').trim();
+  function navItems() {
+    const found = new Map();
+    for (const e of $$('#left-navigation-container a, #left-navigation-container button')) {
+      const label = navLabel(e), href = e.getAttribute('href') || '';
+      if (!label || label.length > 40 || /\/home\b/.test(href) || /\/games\/\d+/.test(href) || href === '#') continue;
+      if (e.tagName === 'A' && !href) continue;
+      found.set(label, [label, href]);
+    }
+    if (found.size < 3) return read('navItems', MENU_ITEMS);
+    const list = [...found.values()];
+    if (JSON.stringify(list) !== JSON.stringify(read('navItems', null))) write('navItems', list);
+    return list;
+  }
+  let menu;
+  function initHeader() {
+    const label = $('#header .age-bracket-label a');
+    if (label && me && !$('.r2-user', label)) {
+      label.append(el('span', 'r2-user', `<span>${esc(userMeta.displayname)}</span><small>@${esc(userMeta.name)}</small>`));
+    }
+    const logo = $('#nav-logo-link');
+    if (!logo || logo.dataset.r2) return;
+    logo.dataset.r2 = 1;
+    menu = el('nav', 'r2 r2-menu');
+    menu.hidden = true;
+    document.body.append(menu);
+    let timer;
+    const show = () => {
+      if (!cfg.logoMenu) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        setHtml(menu, navItems().filter(([t]) => !cfg.menuHidden.includes(t))
+          .map(([t, h]) => (h ? `<a href="${esc(h)}">${esc(t)}</a>` : `<button type="button">${esc(t)}</button>`)).join(''));
+        const r = logo.getBoundingClientRect();
+        menu.style.left = `${r.left}px`;
+        menu.style.top = `${r.bottom + 2}px`;
+        menu.hidden = false;
+      }, menu.hidden ? 150 : 0);
+    };
+    const hide = () => { clearTimeout(timer); timer = setTimeout(() => (menu.hidden = true), 300); };
+    [logo, menu].forEach((n) => {
+      ['mouseenter', 'focusin'].forEach((e) => n.addEventListener(e, show));
+      ['mouseleave', 'focusout'].forEach((e) => n.addEventListener(e, hide));
+    });
+    menu.addEventListener('click', (e) => {
+      if (e.target.tagName !== 'BUTTON') return;
+      const native = $$('#left-navigation-container button').find((b) => navLabel(b) === e.target.textContent);
+      if (native) native.click();
+      else toast(t('Roblox opens this item only from the sidebar. Turn the sidebar on in settings.'));
+    });
+  }
+
+  /* ═════════ Data sources on the page ═════════ */
+  let flow, root;
+  const source = { continue: [], recommended: [], standout: [] };
+  function scanCard(card) {
+    const a = $('a.game-card-link', card);
+    if (!a) return null;
+    const url = new URL(a.href, location.origin);
+    const uid = url.searchParams.get('universeId') || $('[data-universe-id]', card)?.dataset.universeId;
+    const pid = url.pathname.match(/games\/(\d+)/)?.[1];
+    if (!uid || !pid) return null;
+    const src = $('img', card)?.src || '';
+    if (src.includes('/384/216/')) images.set(`${uid}:wide`, src);
+    else if (/\/(150\/150|256\/256)\//.test(src)) images.set(`${uid}:square`, src);
+    return { uid, pid, name: $('.game-card-name', card)?.textContent.trim() || '', native: card };
+  }
+  function scan() {
+    const first = $('#HomeContainer [data-testid="home-page-game-grid"], #HomeContainer .game-sort-carousel-wrapper');
+    if (!first) return false;
+    flow = first.parentElement;
+    Object.values(source).forEach((a) => (a.length = 0));
+    const seen = { continue: new Set(), recommended: new Set(), standout: new Set() };
+    for (const block of flow.children) {
+      if (block === root) continue;
+      let kind = null;
+      if (block.matches('[data-testid="home-page-game-grid"]')) kind = 'recommended';
+      else if (block.matches('.game-sort-carousel-wrapper')) {
+        const link = $('a[href*="/charts/"]', block)?.getAttribute('href') || '';
+        const title = $('[data-testid="text-icon-row-text"]', block)?.textContent.trim() || '';
+        if (/\/Favorites/i.test(link) || /^favorites/i.test(title)) kind = 'skip';
+        else kind = /\/Continue/i.test(link) || /^continue/i.test(title) ? 'continue' : 'standout';
+      } else if ($('.foundation-web-feedback-banner', block)) block.classList.add('r2-account');
+      if (!kind) continue;
+      block.classList.add('r2-source');
+      if (kind === 'skip') continue;
+      for (const c of $$('.game-card-container', block)) {
+        const g = scanCard(c);
+        if (g && !seen[kind].has(g.uid)) { seen[kind].add(g.uid); source[kind].push(g); }
+      }
+    }
+    return true;
+  }
+
+  /* ═════════ Cards ═════════ */
+  const cards = new Map(); // "section:uid" -> element
+  let friends = [];
+  const friendsIn = (uid) => friends.filter((f) => f.type === 2 && String(f.uid) === uid);
+  function rating(g) {
+    const up = g?.votes?.upVotes || 0, total = up + (g?.votes?.downVotes || 0);
+    return { pct: total ? Math.round((up / total) * 100) : null, total };
+  }
+  function statLines(g) {
+    if (!g) return ['', ''];
+    const r = rating(g);
+    return [
+      [cfg.statPlaying && `<span class="on" title="${t('Playing now')}"><b>${num(g.playing)}</b></span>`,
+        (cfg.statRating || cfg.statVotes) && `<span title="${t('Approval and number of ratings')}">${cfg.statRating ? `<b>${r.pct ?? '—'}%</b> ` : ''}${cfg.statVotes ? `(${num(r.total)})` : ''}</span>`],
+      [cfg.statVisits && `<span>${t('{n} visits', { n: num(g.visits) })}</span>`],
+    ].map((l) => l.filter(Boolean).join(''));
+  }
+  function card(section, item, shape) {
+    const key = `${section}:${item.uid}`;
+    let c = cards.get(key);
+    if (!c) {
+      c = el('a', 'r2-card', `<span class="r2-thumb"><img alt="" loading="lazy"><span class="r2-faces"></span><span class="r2-tag" hidden>${t('Updated')}</span><span class="r2-noted" hidden>${t('Note')}</span></span><span class="r2-name"></span><div class="r2-meta"></div><div class="r2-meta"></div>`);
+      cards.set(key, c);
+    }
+    c.r2 = item;
+    c.href = `/games/${+item.pid}`;
+    const g = games.get(item.uid);
+    const thumb = c.firstChild, img = $('img', thumb), name = $('.r2-name', c);
+    thumb.classList.toggle('wide', shape === 'wide');
+    const url = images.get(`${item.uid}:${shape}`);
+    if (url && img.getAttribute('src') !== url) img.src = url;
+    if (!url) img.removeAttribute('src');
+    const full = g?.name || item.name || t('Game');
+    const title = cleanText(full);
+    if (name.textContent !== title) name.textContent = title;
+    name.title = full;
+    const lines = statLines(g);
+    if (section === 'continue' && lastPlayed[item.uid] && !lines[1]) lines[1] = relDate(lastPlayed[item.uid]);
+    $$('.r2-meta', c).forEach((m, i) => { setHtml(m, lines[i]); m.hidden = i === 0 ? !(cfg.statPlaying || cfg.statRating || cfg.statVotes) : !(cfg.statVisits || lines[1]); });
+    $('.r2-tag', c).hidden = !(['favorites', 'bookmarks'].includes(section) && g && Date.now() - new Date(g.updated) < cfg.updatedDays * 864e5);
+    const note = notes[`g:${item.uid}`];
+    $('.r2-noted', c).hidden = !note;
+    $('.r2-noted', c).title = note || '';
+    setHtml($('.r2-faces', c), cfg.friendsOnCards ? friendsIn(item.uid).slice(0, 4)
+      .map((f) => `<img src="${esc(f.avatar)}" alt="" title="${esc(t('{name} is playing', { name: f.name }))}">`).join('') : '');
+    return c;
+  }
+
+  /* ═════════ Sections ═════════ */
+  let favorites = [], favError = false, markTag = '', limit = 60;
+  const sections = {};
+  const tagList = () => (cfg.tags || t('Play later, With friends, Top')).split(',').map((s) => s.trim()).filter(Boolean);
+  const listsHtml = (uid) => {
+    const b = bookmarks[uid];
+    return b ? tagList().map((t) => `<button type="button" data-list="${esc(t)}" aria-pressed="${b.lists.includes(t)}">${esc(t)}</button>`).join('') +
+      `<input type="text" data-newlist placeholder="${t('New list')}" aria-label="${t('New list, press Enter to create')}">` : '';
+  };
+  function toggleMark(uid, pid) {
+    if (bookmarks[uid]) delete bookmarks[uid];
+    else bookmarks[uid] = { pid, lists: [], added: Date.now() };
+    write('bookmarks', bookmarks);
+    schedule();
+  }
+  function bindLists(box, uid) {
+    const draw = () => { box.innerHTML = listsHtml(uid); box.hidden = !bookmarks[uid]; };
+    const add = (name, on) => {
+      const l = bookmarks[uid].lists;
+      bookmarks[uid].lists = on ? [...new Set([...l, name])] : l.filter((x) => x !== name);
+      write('bookmarks', bookmarks);
+      draw();
+      schedule();
+    };
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-list]');
+      if (b) add(b.dataset.list, !bookmarks[uid].lists.includes(b.dataset.list));
+    });
+    box.addEventListener('keydown', (e) => {
+      const name = e.target.value?.replace(/,/g, ' ').trim();
+      if (e.key !== 'Enter' || !e.target.matches('[data-newlist]') || !name) return;
+      cfg.tags = [...new Set([...tagList(), name])].join(', ');
+      write('cfg', cfg);
+      add(name, true);
+    });
+    draw();
+    return draw;
+  }
+  function playRandom(uids) {
+    const ready = uids.filter((u) => games.get(u)?.rootPlaceId || bookmarks[u]?.pid);
+    if (!ready.length) return toast(t('Games are still loading, try again in a few seconds.'));
+    const others = ready.length > 1 ? ready.filter((u) => u !== popCard?.r2.uid) : ready;
+    const uid = others[Math.floor(Math.random() * others.length)];
+    const anchor = el('div');
+    anchor.r2 = { uid, pid: games.get(uid)?.rootPlaceId || bookmarks[uid].pid, name: games.get(uid)?.name || '' };
+    openPop(anchor, () => playRandom(uids));
+  }
+  function initDrag(body) {
+    let from = null;
+    body.addEventListener('dragstart', (e) => { from = e.target.closest('.r2-card')?.r2.uid; closePop(); });
+    body.addEventListener('dragover', (e) => e.preventDefault());
+    body.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const to = e.target.closest('.r2-card')?.r2.uid;
+      if (!from || !to || from === to) return;
+      const order = Object.keys(bookmarks).sort((a, b) => bookmarks[b].added - bookmarks[a].added);
+      const index = order.indexOf(to);
+      order.splice(order.indexOf(from), 1);
+      order.splice(index, 0, from);
+      order.forEach((u, i) => (bookmarks[u].added = order.length - i));
+      write('bookmarks', bookmarks);
+      schedule();
+    });
+  }
+  function section(key) {
+    if (sections[key]) return sections[key];
+    const s = el('section', 'r2-sec', `<div class="r2-head"><h2>${SECTION_NAMES[key]}</h2></div><div class="${key === 'recommended' ? 'r2-grid' : 'r2-shelf'}"></div>`);
+    const head = s.firstChild, body = s.lastChild;
+    if (key === 'bookmarks') {
+      head.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.random !== undefined) return playRandom([...body.children].map((c) => c.r2?.uid).filter(Boolean));
+        markTag = b.dataset.tag;
+        schedule();
+      });
+      initDrag(body);
+    }
+    if (key === 'favorites') {
+      head.insertAdjacentHTML('beforeend', `<button type="button">${t('Random game')}</button>`);
+      head.lastChild.onclick = () => playRandom(favorites);
+    }
+    if (key === 'recommended') initFilters(s);
+    if (key !== 'recommended') {
+      body.addEventListener('wheel', (e) => {
+        if (!cfg.wheelScroll || body.scrollWidth <= body.clientWidth || e.shiftKey) return;
+        e.preventDefault();
+        body.scrollLeft += e.deltaY;
+      }, { passive: false });
+    }
+    return (sections[key] = s);
+  }
+  function initFilters(s) {
+    const sel = (key, label, opts) => `<select data-f="${key}" aria-label="${label}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
+    s.firstChild.insertAdjacentHTML('beforeend',
+      `<input type="search" data-f="text" placeholder="${t('Game name')}" aria-label="${t('Filter by name')}">` +
+      sel('genre', t('Genre'), [['', t('Any genre')]]) +
+      sel('rating', t('Rating'), [[0, t('Any rating')], ...[70, 80, 90].map((n) => [n, t('{n}% and up', { n })])]) +
+      sel('online', t('Players online'), [[0, t('Any player count')], ...[100, 1000, 10000].map((n) => [n, t('{n}+', { n: num(n) })])]) +
+      sel('days', t('Last update'), [[0, t('Updated any time')], [7, t('past week')], [30, t('past month')], [180, t('past 6 months')]]));
+    $$('[data-f]', s).forEach((f) => {
+      f.value = filters[f.dataset.f];
+      f.addEventListener('input', () => {
+        const k = f.dataset.f;
+        filters[k] = ['genre', 'text'].includes(k) ? f.value : +f.value;
+        write('filters', filters);
+        limit = 60;
+        schedule();
+      });
+    });
+    const more = el('button', '', t('Show more'));
+    more.type = 'button';
+    more.style.marginTop = '16px';
+    more.onclick = () => { limit += 60; schedule(); };
+    s.append(more);
+  }
+  function passes(item) {
+    const g = games.get(item.uid);
+    if (hidden[item.uid]) return false;
+    if (filters.text && !(g?.name || item.name).toLowerCase().includes(filters.text.toLowerCase())) return false;
+    if (!(filters.genre || filters.rating || filters.online || filters.days)) return true;
+    return !!g && (!filters.genre || g.genre_l1 === filters.genre) &&
+      (!filters.rating || rating(g).pct >= filters.rating) &&
+      (!filters.online || g.playing >= filters.online) &&
+      (!filters.days || Date.now() - new Date(g.updated) <= filters.days * 864e5);
+  }
+  const bare = (uid) => ({ uid, pid: games.get(uid)?.rootPlaceId || bookmarks[uid]?.pid, name: '' });
+
+  function render() {
+    if (!scan()) return;
+    if (root && root.parentElement !== flow) root.remove();
+    if (!root?.isConnected) {
+      root = el('div', 'r2 r2-root');
+      flow.insertBefore(root, $(':scope > .r2-source', flow));
+    }
+    const items = {
+      continue: source.continue,
+      favorites: favorites.map(bare),
+      bookmarks: Object.keys(bookmarks).filter((u) => !markTag || bookmarks[u].lists.includes(markTag))
+        .sort((a, b) => bookmarks[b].added - bookmarks[a].added).map(bare),
+      recommended: source.recommended.filter(passes),
+      standout: source.standout.filter((i) => !hidden[i.uid]),
+    };
+    const visible = [], need = [];
+    for (const key of cfg.order) {
+      if (cfg.off.includes(key)) continue;
+      if (key === 'sponsor') {
+        const img = $('#left-navigation-container a[href*="/games/"] img');
+        if (img) {
+          sections.sponsor ||= el('section', 'r2-sec',
+            `<div class="r2-head"><h2>Roblox Sponsored</h2></div><a href="${esc(img.closest('a').getAttribute('href'))}"><img style="max-width:min(360px,100%);border-radius:10px" alt="${esc(img.alt)}" src="${esc(img.src)}"></a>`);
+          visible.push(sections.sponsor);
+        }
+        continue;
+      }
+      const list = items[key];
+      const empty = !list.length;
+      if (empty && (key === 'continue' || key === 'standout' || (key === 'bookmarks' && !Object.keys(bookmarks).length) || (key === 'favorites' && !favError))) continue;
+      const s = section(key), body = s.children[1];
+      const shape = key === 'recommended' ? cfg.gridShape : cfg.shelfShape;
+      const shown = key === 'recommended' ? list.slice(0, limit) : list;
+      if (key === 'bookmarks') {
+        const head = s.firstChild;
+        setHtml(head, `<h2>${t('Bookmarks')}</h2>${['', ...tagList()].map((tag) => `<button type="button" data-tag="${esc(tag)}" aria-pressed="${markTag === tag}">${esc(tag) || t('All')}</button>`).join('')}<button type="button" data-random>${t('Random game')}</button>`);
+      }
+      if (empty) setHtml(body, `<div class="r2-empty">${key === 'recommended' ? t('Nothing matches these filters. Relax one of them.') : favError && key === 'favorites' ? t('Could not load favorites. Reload the page.') : t('This list has no games yet.')}</div>`);
+      else {
+        delete body.dataset.h;
+        setChildren(body, shown.map((i) => card(key, i, shape)));
+      }
+      if (key === 'recommended') {
+        s.lastChild.hidden = list.length <= limit;
+        updateGenres(s);
+      }
+      if (key === 'bookmarks') [...body.children].forEach((c) => (c.draggable = true));
+      visible.push(s);
+      need.push([shown.map((i) => i.uid), shape]);
+    }
+    setChildren(root, visible);
+    if (source.recommended.length || source.continue.length) document.documentElement.classList.add('r2-ready');
+    const filtering = filters.genre || filters.rating || filters.online || filters.days;
+    fetchGames(need.flatMap(([u]) => u).concat(filtering ? source.recommended.map((i) => i.uid) : []));
+    need.forEach(([u, shape]) => fetchImages(u, shape));
+  }
+  function updateGenres(s) {
+    const sel = $('[data-f="genre"]', s);
+    const list = [...new Set(source.recommended.map((i) => games.get(i.uid)?.genre_l1).concat(filters.genre).filter(Boolean))].sort();
+    setHtml(sel, `<option value="">${t('Any genre')}</option>` + list.map((g) => `<option>${esc(g)}</option>`).join(''));
+    sel.value = filters.genre;
+  }
+  let pending;
+  function schedule() {
+    pending ||= setTimeout(() => {
+      pending = null;
+      applyThemeClass();
+      initHeader();
+      renderDock();
+      if (isHome()) return render();
+      decorateTiles();
+      if (gamePid()) gamePage();
+    }, 150);
+  }
+
+  async function loadFavorites() {
+    try {
+      const r = await api(`https://games.roblox.com/v2/users/${me}/favorite/games?limit=50&sortOrder=Desc`);
+      favorites = r.data.map((g) => String(g.id));
+      await fetchGames(favorites);
+      favError = false;
+    } catch (e) { console.warn('[FoxBlox] favorites:', e); favError = true; }
+    schedule();
+  }
+
+  /* ═════════ Hover card ═════════ */
+  let pop, popCard, openTimer, closeTimer;
+  const shots = new Map(), descs = new Map();
+  function closePop() { clearTimeout(openTimer); pop?.closest('.r2-random')?.remove(); pop?.remove(); pop = popCard = null; }
+  // scrolling a shelf moves the card away from the popup
+  document.addEventListener('scroll', (e) => { if (pop && e.target !== document && !pop.contains(e.target)) closePop(); }, true);
+  const scheduleClose = () => { clearTimeout(closeTimer); closeTimer = setTimeout(closePop, 180); };
+
+  async function openPop(c, another) {
+    const { pid, native } = c.r2;
+    let { uid } = c.r2;
+    if (!uid) {
+      try { uid = c.r2.uid = String((await api(`https://apis.roblox.com/universes/v1/places/${pid}/universe`)).universeId); }
+      catch { return; }
+    }
+    await fetchGames([uid]);
+    await fetchImages([uid], 'wide');
+    if (!another && (!c.isConnected || !c.matches(':hover'))) return;
+    closePop();
+    const g = games.get(uid) || {};
+    const full = g.name || c.r2.name || t('Game');
+    const friendId = c.r2.friendId;
+    const playing = friendsIn(uid);
+    const dt = (label, iso) => iso ? `<dt>${label}</dt><dd><span title="${fullDate(iso)}" data-full="${fullDate(iso)}">${relDate(iso)}</span></dd>` : '';
+    const dd = (label, v) => v ? `<dt>${label}</dt><dd>${esc(v)}</dd>` : '';
+    pop = el('div', 'r2 r2-pop', `
+      <div class="r2-media">
+        <a class="r2-gallery" href="/games/${+pid}"><img alt="" src="${esc(images.get(`${uid}:wide`) || images.get(`${uid}:square`) || '')}"><div class="r2-dots"></div></a>
+        <div class="r2-main">
+          <h3 title="${esc(full)}">${esc(cleanText(full))}</h3>
+          <div>${statLines(games.get(uid)).map((l) => `<div class="r2-meta">${l}</div>`).join('')}</div>
+          <div class="r2-actions">
+            <button type="button" class="r2-primary" data-a="play">${icon('play')}${friendId ? t('Join friend') : t('Play')}</button>
+            <button type="button" data-a="private" title="${t('Private server')}" aria-label="${t('Private server')}">${icon('lock')}</button>
+            <button type="button" data-a="fav" disabled aria-label="${t('Favorites')}">${icon('star')}</button>
+            <button type="button" data-a="mark" aria-label="${t('Bookmark')}">${icon('mark')}</button>
+            <button type="button" data-a="hide" title="${t('Not interested')}" aria-label="${t('Not interested')}">${icon('hide')}</button>
+          </div>
+        </div>
+        <div class="r2-servers" hidden></div>
+      </div>
+      <div class="r2-side"><div>
+        <dl>${dd(t('Creator'), g.creator?.name)}${dd(t('Genre'), g.genre_l1)}${dd(t('Server'), g.maxPlayers && t('up to {n} players', { n: g.maxPlayers }))}${dt(t('Created'), g.created)}${dt(t('Updated'), g.updated)}${dt(t('You played'), lastPlayed[uid] && new Date(lastPlayed[uid]).toISOString())}${dd(t('Friends here'), playing.map((f) => f.name).join(', '))}${dd(t('Playtime'), duration(playtime[uid]))}</dl>
+        <div class="r2-desc" ${cfg.popupDesc ? '' : 'hidden'}></div>
+        <div class="r2-lists"></div>
+        <textarea class="r2-note" placeholder="${t('Note about this game')}" aria-label="${t('Note about this game')}">${esc(notes[`g:${uid}`] || '')}</textarea>
+      </div></div>`);
+    popCard = c;
+
+    // open to the right of the card, or to the left if it does not fit
+    const r = c.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+    const w = Math.min(cfg.popupWidth, vw - 16);
+    const narrow = w < 560;
+    pop.classList.toggle('narrow', narrow);
+    const panel = c.closest('.r2-panel')?.getBoundingClientRect(); // friend row: open next to the panel
+    let left = panel ? (cfg.dockSide === 'right' ? panel.left - (narrow ? 360 : w) - 6 : panel.right + 6) : r.left + w <= vw - 8 ? r.left : r.right - w;
+    left = Math.min(Math.max(8, left), vw - w - 8);
+    pop.style.width = `${narrow ? Math.min(360, w) : w}px`;
+    pop.style.left = `${left + scrollX}px`;
+    document.body.append(pop);
+    // the popup always overlaps its card, otherwise it flickers when the pointer travels to it
+    if (another) {
+      const veil = el('div', 'r2 r2-veil r2-random', `<div class="r2-randombox"><button type="button">${t('Another one')}</button></div>`);
+      pop.classList.remove('narrow');
+      pop.classList.toggle('narrow', innerWidth < 600);
+      pop.style.cssText = `position:relative;width:${Math.min(narrow ? 360 : w, innerWidth - 32)}px`;
+      veil.firstChild.prepend(pop);
+      document.body.append(veil);
+      veil.lastChild.lastChild.onclick = another;
+      veil.onclick = (e) => { if (e.target === veil) closePop(); };
+    } else {
+    let top = r.top - 6;
+    if (top + pop.offsetHeight > innerHeight - 8) top = Math.max(r.bottom + 6 - pop.offsetHeight, innerHeight - 8 - pop.offsetHeight);
+    top = Math.max(($('#header')?.offsetHeight || 0) + 4, Math.min(top, r.top - 6));
+    pop.style.top = `${top + scrollY}px`;
+
+    pop.onmouseenter = () => clearTimeout(closeTimer);
+    pop.onmouseleave = () => { if (!pop?.contains(document.activeElement)) scheduleClose(); };
+    }
+    $$('[data-full]', pop).forEach((s) => {
+      const rel = s.textContent;
+      s.onmouseenter = () => (s.textContent = s.dataset.full);
+      s.onmouseleave = () => (s.textContent = rel);
+    });
+    gallery(pop, uid);
+    description(pop, uid);
+    actions(pop, uid, pid, full, native);
+    $('.r2-note', pop).oninput = (e) => saveNote(`g:${uid}`, e.target.value);
+    if (friendId) $('[data-a="play"]', pop).onclick = () => launch('followPlayerIntoGame', [friendId], `userId=${friendId}`);
+  }
+
+  async function description(box, uid) {
+    if (!cfg.popupDesc) return;
+    const out = $('.r2-desc', box);
+    if (!descs.has(uid)) {
+      descs.set(uid, games.get(uid)?.description || '');
+      if (!descs.get(uid)) {
+        try { descs.set(uid, (await api(`https://games.roblox.com/v1/games?universeIds=${uid}`)).data[0]?.description || ''); }
+        catch { descs.delete(uid); out.textContent = t('The description did not load.'); return; }
+      }
+    }
+    out.textContent = descs.get(uid).split('\n')
+      .map((l) => (l.trim() ? cleanDesc(l) : '')).join('\n').replace(/\n{3,}/g, '\n\n').trim() || t('No description.');
+  }
+  const cleanDesc = (l) => (cfg.cleanTitles === 'off' ? l : l
+    .replace(/(?![©®™])\p{Extended_Pictographic}|[\uFE0F\u200D]/gu, '').replace(/([!?.~=\-_*|•─═━])\1{2,}/g, '$1').trim());
+
+  async function gallery(box, uid) {
+    if (!shots.has(uid)) {
+      try {
+        const r = await api(`https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds=${uid}&countPerUniverse=8&defaults=true&size=768x432&format=Png`);
+        shots.set(uid, (r.data[0]?.thumbnails || []).map((t) => t.imageUrl).filter(Boolean));
+      } catch { return; }
+    }
+    const list = shots.get(uid);
+    if (!list.length) return;
+    const a = $('.r2-gallery', box), img = $('img', a), dots = $('.r2-dots', a);
+    img.src = list[0];
+    if (list.length < 2) return;
+    list.forEach((src) => { new Image().src = src; });
+    dots.innerHTML = list.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('');
+    a.onmousemove = (e) => {
+      const r = a.getBoundingClientRect();
+      const i = Math.min(list.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * list.length)));
+      if (img.src !== list[i]) img.src = list[i];
+      $$('i', dots).forEach((d, n) => d.classList.toggle('on', n === i));
+    };
+  }
+
+  function actions(box, uid, pid, name, native) {
+    const btn = (a) => $(`[data-a="${a}"]`, box);
+    const fav = btn('fav'), mark = btn('mark');
+    const favUrl = `https://games.roblox.com/v1/games/${uid}/favorites`;
+    let isFav = false;
+    const paint = (b, on, yes, no) => { b.setAttribute('aria-pressed', on); b.title = on ? yes : no; $('svg', b).setAttribute('fill', on ? 'currentColor' : 'none'); };
+    const paintFav = () => paint(fav, isFav, t('Remove from Favorites'), t('Add to Favorites'));
+    api(favUrl).then((r) => { isFav = r.isFavorited; fav.disabled = false; paintFav(); }).catch(() => (fav.title = t('Favorites are unavailable')));
+    fav.onclick = async () => {
+      fav.disabled = true;
+      try { await api(favUrl, { isFavorited: !isFav }); isFav = !isFav; paintFav(); loadFavorites(); }
+      catch { toast(t('Roblox did not accept the favorite change. Try again later.')); }
+      fav.disabled = false;
+    };
+    const drawLists = bindLists($('.r2-lists', box), uid);
+    const paintMark = () => { paint(mark, !!bookmarks[uid], t('Remove bookmark'), t('Add bookmark')); drawLists(); };
+    paintMark();
+    mark.onclick = () => { toggleMark(uid, pid); paintMark(); };
+    btn('play').onclick = () => { markPlayed(uid); launch('joinMultiplayerGame', [+pid], `placeId=${+pid}`); };
+    btn('hide').onclick = () => {
+      hidden[uid] = cleanText(name);
+      write('hidden', hidden);
+      closePop();
+      schedule();
+      toast(t('Game hidden. You can restore it in settings.'));
+    };
+    btn('private').onclick = async () => {
+      // use the Play Overlay script dialog if it already added a button to this game
+      const rpo = native && $('.rpo-btn-private', native);
+      if (rpo) { closePop(); rpo.click(); return; }
+      const out = $('.r2-servers', box);
+      out.hidden = false;
+      out.textContent = t('Loading…');
+      out.onclick = (e) => { if (e.target === out) out.hidden = true; };
+      try {
+        const r = await api(`https://games.roblox.com/v1/games/${+pid}/private-servers?limit=25`);
+        const list = r.data.filter((s) => s.accessCode);
+        out.innerHTML = list.map((s, i) => `<button type="button" data-i="${i}">${esc(s.name)}</button>`).join('') +
+          `<a href="/games/${+pid}#!/game-instances">${t('Create on the game page')}</a>`;
+        $$('button', out).forEach((b) => (b.onclick = () => {
+          const code = list[b.dataset.i].accessCode;
+          launch('joinPrivateGame', [+pid, code], `placeId=${+pid}&accessCode=${encodeURIComponent(code)}`);
+        }));
+      } catch { location.href = `/games/${+pid}#!/game-instances`; }
+    };
+  }
+
+  const NATIVE = '.game-card-container, [data-testid="game-tile"], li.game-card, .game-card.game-tile';
+  function hoverTarget(t) {
+    const own = t.closest?.('.r2-card');
+    if (own) return own;
+    const row = cfg.friendPopup && t.closest?.('.r2-friend[data-uid]');
+    if (row) {
+      row.r2 = { uid: row.dataset.uid, pid: row.dataset.pid, name: '', friendId: +row.dataset.id };
+      return row;
+    }
+    if (isHome() || !cfg.popupAll || t.closest?.('.r2')) return null;
+    const c = t.closest?.(NATIVE);
+    if (!c) return null;
+    c.r2 = tileInfo(c);
+    return c.r2 ? c : null;
+  }
+  document.addEventListener('mouseover', (e) => {
+    const c = hoverTarget(e.target);
+    if (!c) return;
+    clearTimeout(closeTimer);
+    if (!cfg.popup || c === popCard || c.contains(e.relatedTarget)) return;
+    clearTimeout(openTimer);
+    openTimer = setTimeout(() => openPop(c), cfg.popupDelay);
+  });
+  document.addEventListener('mouseout', (e) => {
+    const c = hoverTarget(e.target);
+    if (!c || c.contains(e.relatedTarget)) return;
+    clearTimeout(openTimer);
+    scheduleClose();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePop(); $('.r2-veil')?.remove(); } });
+
+  /* ═════════ Other pages ═════════ */
+  function tileInfo(c) {
+    const a = c.matches('a[href*="/games/"]') ? c : $('a[href*="/games/"]', c);
+    if (!a) return null;
+    const url = new URL(a.href, location.origin);
+    const pid = url.pathname.match(/games\/(\d+)/)?.[1];
+    if (!pid) return null;
+    const uid = url.searchParams.get('universeId') || $('[data-universe-id]', c)?.dataset.universeId || (/^\d+$/.test(a.id) ? a.id : '');
+    return { uid, pid, name: $('.game-card-name, [data-testid="game-tile-game-title"]', c)?.textContent.trim() || '', native: c };
+  }
+  function decorateTiles() {
+    const need = [];
+    for (const c of $$(NATIVE)) {
+      if (c.closest('.r2')) continue;
+      const info = tileInfo(c);
+      if (!info?.uid) continue;
+      c.classList.toggle('r2-dim', !!hidden[info.uid]);
+      const g = games.get(info.uid);
+      if (!g) need.push(info.uid);
+      const native = $('.game-card-info', c);
+      const inline = cfg.otherCards === 'home' && native;
+      const overlay = cfg.otherCards === 'badge' || (cfg.otherCards === 'home' && !native);
+      let line = $('.r2-nat-meta', c), badge = $('.r2-badges', c);
+      native?.classList.toggle('r2-nat-hidden', !!(inline && g));
+      if (!inline) line?.remove();
+      if (!overlay) badge?.remove();
+      // change only the text node value so React keeps its reference
+      const name = $('.game-card-name', c);
+      if (cfg.otherCards === 'home' && name?.childNodes.length === 1 && name.firstChild.nodeType === 3) {
+        const clean = cleanText(name.title || name.textContent);
+        if (clean && clean !== name.textContent) { name.title ||= name.textContent; name.firstChild.nodeValue = clean; }
+      }
+      if (!g) continue;
+      if (inline) {
+        if (!line) native.after((line = el('div', 'r2 r2-meta r2-nat-meta')));
+        setHtml(line, statLines(g)[0] || statLines(g)[1]);
+      } else if (overlay) {
+        const thumb = $('.thumbnail-2d-container, .game-card-thumb-container', c);
+        if (!thumb) continue;
+        if (!badge) {
+          if (getComputedStyle(thumb).position === 'static') thumb.style.position = 'relative';
+          thumb.append((badge = el('span', 'r2 r2-badges')));
+        }
+        const text = `${num(g.playing)} · ${rating(g).pct ?? '—'}%`;
+        if (badge.textContent !== text) badge.textContent = text;
+      }
+    }
+    if (need.length) fetchGames(need);
+  }
+
+  // expectedPrice: 0 makes Roblox reject the request for paid servers, so no Robux can be spent
+  async function quickPrivate(uid, pid) {
+    const listUrl = `https://games.roblox.com/v1/games/${+pid}/private-servers?limit=25`;
+    const join = (code) => launch('joinPrivateGame', [+pid, code], `placeId=${+pid}&accessCode=${encodeURIComponent(code)}`);
+    try {
+      const usable = (await api(listUrl)).data.filter((s) => s.accessCode);
+      const server = usable.find((s) => String(s.owner?.id) === me) || usable[0];
+      if (server) { toast(t('Joining a private server…')); return join(server.accessCode); }
+      const made = await api(`https://games.roblox.com/v1/games/vip-servers/${uid}`, { name: 'Private Server', expectedPrice: 0 });
+      const code = made.accessCode || (await api(listUrl)).data.find((s) => s.vipServerId === made.vipServerId)?.accessCode;
+      if (!code) throw new Error('no access code');
+      toast(t('Created a free private server, joining…'));
+      join(code);
+    } catch (e) {
+      console.warn('[FoxBlox] private server:', e);
+      toast(t('A free private server can’t be created here. Open the Servers tab.'));
+    }
+  }
+  function privateButton(uid, pid) {
+    const play = $('#game-details-play-button-container');
+    let btn = $('.r2-private');
+    if (!cfg.gamePrivate || !play) return btn?.remove();
+    if (btn) return;
+    btn = el('button', 'r2 r2-private', `${icon('lock')}${t('Private server')}`);
+    btn.type = 'button';
+    btn.title = t('Join a private server or create a free one');
+    btn.onclick = async () => { btn.disabled = true; await quickPrivate(uid, pid); btn.disabled = false; };
+    play.after(btn);
+  }
+
+  let gameUid = '', gameFor = '';
+  async function gamePage() {
+    const pid = gamePid();
+    let panel = $('.r2-gamepanel');
+    if (gameFor !== pid) { gameFor = pid; gameUid = ''; panel?.remove(); panel = null; $('.r2-private')?.remove(); }
+    if (!gameUid) {
+      gameUid = $('#game-detail-meta-data')?.dataset.universeId || '';
+      if (!gameUid) return;
+    }
+    const uid = gameUid;
+    privateButton(uid, pid);
+    if (!cfg.gamePanel) return panel?.remove();
+    const tabs = $('.rbx-tabs-horizontal') || $('#horizontal-tabs');
+    const host = $('#game-details-play-button-container')?.parentElement;
+    if (!panel) {
+      if (!tabs && !host) return;
+      panel = el('div', 'r2 r2-gamepanel', `<div class="r2-stats"></div><div class="r2-actions">
+        <button type="button" data-a="mark">${icon('mark')}<span></span></button><button type="button" data-a="hide">${icon('hide')}<span></span></button></div>
+        <div class="r2-lists"></div><div class="r2-here"></div>
+        <textarea class="r2-note" placeholder="${t('Note about this game')}" aria-label="${t('Note about this game')}">${esc(notes[`g:${uid}`] || '')}</textarea>`);
+      tabs ? tabs.before(panel) : host.append(panel);
+      const draw = bindLists($('.r2-lists', panel), uid);
+      $('[data-a="mark"]', panel).onclick = () => { toggleMark(uid, pid); draw(); };
+      $('[data-a="hide"]', panel).onclick = () => {
+        if (hidden[uid]) delete hidden[uid];
+        else hidden[uid] = cleanText(document.title.replace(/ - Roblox$/, ''));
+        write('hidden', hidden);
+        schedule();
+      };
+      $('.r2-note', panel).oninput = (e) => saveNote(`g:${uid}`, e.target.value);
+      $('.r2-here', panel).onclick = (e) => {
+        const id = +e.target.closest('button')?.dataset.fid;
+        if (id) launch('followPlayerIntoGame', [id], `userId=${id}`);
+      };
+    }
+    $('[data-a="mark"] span', panel).textContent = bookmarks[uid] ? t('Bookmarked') : t('Bookmark it');
+    $('[data-a="hide"] span', panel).textContent = hidden[uid] ? t('Hidden from recommendations') : t('Not interested');
+    setHtml($('.r2-here', panel), friendsIn(uid).map((f) => `<button type="button" data-fid="${f.id}">${esc(t('Join {name}', { name: f.name }))}</button>`).join(''));
+    fetchGames([uid]);
+    const g = games.get(uid);
+    if (!g) return;
+    const cell = (label, v) => `<div><small>${label}</small><b>${v}</b></div>`;
+    setHtml($('.r2-stats', panel), cell(t('Playing now'), num(g.playing)) + cell(t('Liked'), `${rating(g).pct ?? '—'}%`) + cell(t('Ratings'), num(rating(g).total)) +
+      cell(t('Visits'), num(g.visits)) + cell(t('In favorites'), num(g.favoritedCount)) + cell(t('Updated'), relDate(g.updated)) + cell(t('Your playtime'), duration(playtime[uid]) || '—'));
+  }
+
+  /* ═════════ Playtime, notes, search ═════════ */
+  function duration(ms) {
+    if (!ms) return '';
+    const m = Math.round(ms / 60000);
+    const unit = (v, u) => new Intl.NumberFormat(LOCALE, { style: 'unit', unit: u }).format(v);
+    return m < 60 ? unit(m, 'minute') : `${unit(Math.floor(m / 60), 'hour')} ${unit(m % 60, 'minute')}`;
+  }
+  function saveNote(key, text) {
+    if (text.trim()) notes[key] = text;
+    else delete notes[key];
+    write('notes', notes);
+    schedule();
+  }
+  // your own presence tells which game you are in
+  async function trackPlay() {
+    if (!cfg.trackTime || !me) return;
+    try {
+      const p = (await api('https://presence.roblox.com/v1/presence/users', { userIds: [+me] })).userPresences[0];
+      const uid = p?.userPresenceType === 2 && p.universeId ? String(p.universeId) : null;
+      const now = Date.now(), last = read('tick', {});
+      playtime = read('playtime', {});
+      if (uid && last.uid === uid && now - last.t < 180000) playtime[uid] = (playtime[uid] || 0) + now - last.t;
+      if (uid) { lastPlayed[uid] = now; write('lastPlayed', lastPlayed); }
+      write('playtime', playtime);
+      write('tick', { uid, t: now });
+    } catch (e) { console.warn('[FoxBlox] playtime:', e); }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!cfg.searchKey || !(e.ctrlKey || e.metaKey) || e.code !== 'KeyK') return;
+    const input = $('#navbar-search-input') || $('#header input[type="search"]') || $('#header .navbar-search input');
+    if (!input) return;
+    e.preventDefault();
+    e.stopPropagation();
+    input.focus();
+    input.click();
+    input.select();
+  }, true);
+
+  /* ═════════ Friends and messages ═════════ */
+  let dock, panelOpen = false, query = '', friendsError = false, requests = 0, unread = 0, timer;
+  function initDock() {
+    dock = el('div', 'r2 r2-dock', `
+      <div class="r2-panel" data-p="pins" hidden><div class="r2-head">${t('Pinned friends')}</div><div class="r2-list" data-l="pins" style="max-height:28vh"></div></div>
+      <div class="r2-panel" data-p="main" hidden>
+        <div class="r2-head"><span>${t('Friends')}</span><button type="button" data-a="cfg" title="${t('Settings')}" aria-label="${t('Settings')}">${icon('gear')}</button></div>
+        <input type="search" placeholder="${t('Find a friend')}" aria-label="${t('Find a friend')}">
+        <div class="r2-list" data-l="all">${t('Loading…')}</div>
+      </div>
+      <a data-a="msg" href="/my/messages/#!/inbox"><button type="button" class="r2-fab" tabindex="-1">${t('Messages')}<span class="r2-badge" data-b="msg" hidden></span></button></a>
+      <button type="button" class="r2-fab" data-a="friends">${t('Friends')}<span class="r2-badge" data-b="fr" hidden></span></button>`);
+    document.body.append(dock);
+    $('input', dock).oninput = (e) => { query = e.target.value.toLowerCase(); renderDock(); };
+    dock.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.a === 'friends') { panelOpen = !panelOpen; renderDock(); if (panelOpen) refreshPresence(); }
+      if (b.dataset.a === 'cfg') openSettings();
+      const fid = +b.dataset.fid;
+      if (!fid) return;
+      if (b.dataset.a === 'join') launch('followPlayerIntoGame', [fid], `userId=${fid}`);
+      else if (b.dataset.a === 'note') {
+        const row = b.closest('.r2-friend');
+        const input = el('input');
+        input.type = 'text';
+        input.dataset.usernote = 1;
+        input.placeholder = t('Note, press Enter to save');
+        input.value = notes[`u:${fid}`] || '';
+        row.querySelector('a').replaceWith(input);
+        input.style.cssText = 'flex:1;min-width:0';
+        input.focus();
+        input.onkeydown = (ev) => { if (ev.key === 'Enter') input.blur(); };
+        input.onblur = () => { saveNote(`u:${fid}`, input.value); delete row.parentElement.dataset.h; renderDock(); };
+      }
+      else {
+        pins = pins.includes(fid) ? pins.filter((x) => x !== fid) : [...pins, fid];
+        write('pins', pins);
+        renderDock();
+      }
+    });
+  }
+  function friendRow(f, places) {
+    const game = f.type === 2;
+    const same = game && f.uid ? places.get(f.uid) : 0;
+    const status = game ? `${cleanText(f.location) || t('In game')}${same > 1 ? `, ${t('friends here: {n}', { n: same })}` : ''}`
+      : f.type === 3 ? t('In Studio') : f.type ? t('Online') : t('Offline');
+    const note = notes[`u:${f.id}`];
+    const playing = game && f.uid && f.pid;
+    return `<div class="r2-friend ${game ? 'game' : f.type ? '' : 'off'}" data-id="${f.id}" ${playing ? `data-uid="${f.uid}" data-pid="${f.pid}"` : ''}>
+      <img alt="" src="${esc(f.avatar)}"><div class="r2-who"><a href="/users/${f.id}/profile" title="${esc(note || '')}"><span>${esc(f.name)}</span><small>${esc(note ? `${status} · ${note}` : status)}</small></a>
+      <span class="r2-acts"><button type="button" class="pin" data-a="note" data-fid="${f.id}" title="${t('Note about this friend')}">✎</button>
+      <button type="button" class="pin" data-fid="${f.id}" aria-pressed="${pins.includes(f.id)}" title="${t('Pin or unpin')}">${icon('pin')}</button></span></div>
+      ${playing && cfg.friendIcons && images.get(`${f.uid}:square`) ? `<img class="r2-game" alt="" src="${esc(images.get(`${f.uid}:square`))}">` : ''}
+      ${cfg.joinBtn && game && f.uid ? `<button type="button" class="r2-primary" data-a="join" data-fid="${f.id}">${t('Join')}</button>` : ''}</div>`;
+  }
+  function renderDock() {
+    dock.hidden = !cfg.dock || !(isHome() || cfg.dockAll);
+    if (dock.contains(document.activeElement) && document.activeElement.matches('[data-usernote]')) return;
+    if (cfg.friendIcons || cfg.friendPopup) fetchImages(friends.filter((f) => f.type === 2 && f.uid).map((f) => String(f.uid)), 'square');
+    $('[data-a="msg"]', dock).hidden = !cfg.messagesBtn;
+    const rank = (f) => (f.type === 2 ? 0 : f.type ? 1 : 2);
+    const sorted = [...friends].sort((a, b) => rank(a) - rank(b));
+    const places = new Map();
+    friends.forEach((f) => f.type === 2 && f.uid && places.set(f.uid, (places.get(f.uid) || 0) + 1));
+    const pinned = sorted.filter((f) => pins.includes(f.id) && (cfg.showOfflinePins || f.type));
+    const list = sorted.filter((f) => f.name.toLowerCase().includes(query) && (cfg.showOffline || f.type || query));
+    $('[data-p="main"]', dock).hidden = !panelOpen;
+    $('[data-p="pins"]', dock).hidden = !pinned.length || !(panelOpen || cfg.keepPins);
+    setHtml($('[data-l="pins"]', dock), pinned.map((f) => friendRow(f, places)).join(''));
+    const all = $('[data-l="all"]', dock);
+    all.style.maxHeight = pinned.length ? '34vh' : '56vh';
+    setHtml(all, friendsError ? t('Roblox did not return the friend list. Retrying in 20 seconds.') : list.map((f) => friendRow(f, places)).join('') || t('No one found'));
+    const online = friends.filter((f) => f.type).length;
+    const badge = (k, text) => { const b = $(`[data-b="${k}"]`, dock); b.textContent = text; b.hidden = !text; };
+    badge('fr', requests ? `${online} +${requests}` : online || '');
+    badge('msg', unread || '');
+  }
+  async function loadFriends() {
+    const cache = read('friendCache', null);
+    if (!friends.length && cache?.me === me) { friends = cache.list.map((f) => ({ ...f, type: 0 })); renderDock(); }
+    try {
+      const ids = (await api(`https://friends.roblox.com/v1/users/${me}/friends?userSort=StatusFrequents`)).data.map((f) => f.id);
+      const names = new Map(), avatars = new Map();
+      for (const part of chunk(ids, 100)) {
+        const [u, a] = await Promise.all([
+          api('https://users.roblox.com/v1/users', { userIds: part, excludeBannedUsers: false }),
+          api(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${part.join(',')}&size=48x48&format=Png`),
+        ]);
+        u.data.forEach((x) => names.set(x.id, x.displayName || x.name));
+        a.data.forEach((x) => avatars.set(x.targetId, x.imageUrl));
+      }
+      friends = ids.map((id) => ({ id, name: names.get(id) || String(id), avatar: avatars.get(id), type: 0 }));
+      write('friendCache', { me, list: friends.map(({ id, name, avatar }) => ({ id, name, avatar })) });
+      friendsError = false;
+      await refreshPresence();
+    } catch (e) {
+      console.warn('[FoxBlox] friends:', e);
+      friendsError = !friends.length;
+      renderDock();
+      setTimeout(loadFriends, 20000);
+      if (friends.length) refreshPresence();
+    }
+  }
+  async function refreshPresence() {
+    try {
+      const map = new Map();
+      for (const part of chunk(friends.map((f) => f.id), 50)) {
+        (await api('https://presence.roblox.com/v1/presence/users', { userIds: part })).userPresences.forEach((p) => map.set(p.userId, p));
+      }
+      friends.forEach((f) => {
+        const p = map.get(f.id);
+        if (!p) return;
+        if (cfg.notify && f.seen && pins.includes(f.id)) {
+          if (p.userPresenceType === 2 && (f.type !== 2 || f.uid !== p.universeId)) toast(t('{name} is playing: {game}', { name: f.name, game: cleanText(p.lastLocation) || t('a game') }));
+          else if (p.userPresenceType === 1 && !f.type) toast(t('{name} is online', { name: f.name }));
+        }
+        Object.assign(f, { type: p.userPresenceType, uid: p.universeId, pid: p.rootPlaceId || p.placeId, location: p.lastLocation, seen: true });
+      });
+    } catch (e) { console.warn('[FoxBlox] presence:', e); }
+    renderDock();
+    schedule();
+  }
+  async function refreshBadges() {
+    try { unread = (await api('https://privatemessages.roblox.com/v1/messages/unread/count')).count; } catch { /* not critical */ }
+    try { requests = (await api('https://friends.roblox.com/v1/my/friends/requests/count')).count; } catch { /* not critical */ }
+    renderDock();
+  }
+  function startTimer() {
+    clearInterval(timer);
+    timer = setInterval(() => { if (!document.hidden && me) { refreshPresence(); refreshBadges(); } }, Math.max(15, cfg.refreshSec) * 1000);
+  }
+
+  /* ═════════ Settings dialog ═════════ */
+  const C = (k, label) => [k, label, 'check'];
+  const N = (k, label, min, max) => [k, label, 'number', min, max];
+  const S = (k, label, opts) => [k, label, 'select', opts];
+  const SHAPES = [['square', t('Square')], ['wide', '16:9']];
+  const SCHEMA = {
+    [t('Language (reloads the page)')]: [S('lang', t('Language (reloads the page)'), [['auto', t('Auto (browser)')], ['en', 'English'], ['ru', 'Русский'], ['zh', '中文'], ['es', 'Español'], ['pt', 'Português']])],
+    [t('Theme')]: [S('theme', t('Theme'), [['auto', t('Same as Roblox')], ['dark', t('Dark')], ['black', t('Black (OLED)')], ['nord', 'Nord'], ['violet', t('Violet')], ['light', t('Light')], ['steam', 'Steam'], ['discord', 'Discord'], ['vk', 'VK'], ['dracula', 'Dracula'], ['mocha', 'Catppuccin Mocha'], ['tokyo', 'Tokyo Night'], ['gruvbox', 'Gruvbox'], ['forest', t('Forest')], ['rose', t('Rose')], ['custom', t('Custom')]]),
+      C('ownAccent', t('Override the theme accent with mine')), ['accent', t('Accent'), 'color'], S('cardStyle', t('Card style'), [['flat', t('Flat')], ['panel', t('Panel')], ['outline', t('Outline')], ['lift', t('Lift on hover')]]), C('hideUntilReady', t('Hide the stock home page until the new one is ready')), ['cBg', t('Custom theme: background'), 'color'], ['cSoft', t('Custom theme: surfaces'), 'color'], ['cText', t('Custom theme: text'), 'color'], ['cMute', t('Custom theme: secondary text'), 'color'],
+      N('fontSize', t('Text size, px'), 12, 18), C('systemFont', t('System font')), C('animations', t('Animations')), C('styleRpo', t('Style Play Overlay buttons to match'))],
+    [t('Other pages')]: [C('sidebarAll', t('Hide the sidebar everywhere')), C('dockAll', t('Friends widget everywhere')), C('popupAll', t('Hover cards everywhere')), C('gamePanel', t('Panel on the game page')), C('gamePrivate', t('Private server button next to Play')), S('otherCards', t('Roblox cards on other pages'), [['home', t('Same as home')], ['badge', t('Badge on thumbnail')], ['off', t('Leave as is')]])],
+    [t('Convenience')]: [C('searchKey', t('Ctrl+K focuses Roblox search')), C('friendPopup', t('Game card when hovering a friend')), C('friendIcons', t('Game icon in the friend list')),
+      C('trackTime', t('Track playtime')), N('updatedDays', t('“Updated” badge, days'), 0, 30), N('cacheMin', t('Game cache, minutes'), 5, 1440), C('notify', t('Notify when a pinned friend comes online or switches games'))],
+    [t('Header')]: [C('centerSearch', t('Centered search, sections on the left')), C('showUsername', t('@username under display name')), C('robuxByProfile', t('Robux right after profile')), C('logoMenu', t('Menu on logo hover')),
+      C('hideCharts', t('Hide Charts')), C('hideMarket', t('Hide Marketplace')), C('hideCreate', t('Hide Create')), C('hideRobuxLink', t('Hide the Robux link')), C('hideBell', t('Hide notifications')), C('hideRobux', t('Hide balance'))],
+    [t('Page')]: [C('hideSidebar', t('Hide the sidebar')), C('hideChat', t('Hide Roblox chat')), C('hideAccountBanner', t('Hide the “Set up your account” banner')), C('hideFooter', t('Hide the footer')), N('maxWidth', t('Home width, px (0 = full)'), 0, 4000), ['customCss', t('Custom CSS'), 'area']],
+    [t('Cards')]: [S('shelfShape', t('Shape on shelves'), SHAPES), N('shelfSize', t('Size on shelves, px'), 100, 320), S('gridShape', t('Shape in Recommended'), SHAPES), N('gridSize', t('Minimum width in Recommended, px'), 140, 480), N('gap', t('Gap between games, px'), 4, 40), N('radius', t('Corner radius, px'), 0, 24),
+      S('cleanTitles', t('Clean up titles'), [['tags', t('Remove emoji and [tags]')], ['emoji', t('Emoji only')], ['off', t('Leave as is')]]), S('titleLines', t('Title lines'), [[1, '1'], [2, '2']]),
+      C('statPlaying', t('Show player count')), C('statRating', t('Show rating')), C('statVotes', t('Show number of ratings')), C('statVisits', t('Show visits')), C('friendsOnCards', t('Friend avatars on games')), C('wheelScroll', t('Scroll shelves with the mouse wheel'))],
+    [t('Hover card')]: [C('popup', t('Open on hover')), N('popupDelay', t('Delay, ms'), 0, 1500), N('popupWidth', t('Width, px'), 360, 900), C('popupDesc', t('Show description')), N('fullDateAfter', t('Exact date when older than, days'), 0, 10000)],
+    [t('Friends')]: [C('dock', t('Friends widget (settings are also in the Violentmonkey menu)')), S('dockSide', t('Corner'), [['right', t('Right')], ['left', t('Left')]]), C('messagesBtn', t('Messages button')), C('joinBtn', t('Join button')), C('showOffline', t('Show offline friends')), C('keepPins', t('Keep pinned friends on screen')), C('showOfflinePins', t('Pinned friends when offline')), N('refreshSec', t('Refresh statuses, seconds'), 15, 600)],
+    [t('Bookmarks')]: [['tags', t('Lists, comma separated'), 'text']],
+  };
+  function apply() {
+    write('cfg', cfg);
+    applyStyle();
+    closePop();
+    startTimer();
+    if (dock) delete $('[data-l="all"]', dock).dataset.h;
+    renderDock();
+    schedule();
+  }
+  function openSettings() {
+    $('.r2-veil')?.remove();
+    const veil = el('div', 'r2 r2-veil', `<div class="r2-dialog" role="dialog" aria-label="${t('Settings')}">
+      <header><h3>${t('Settings')}</h3><button type="button" data-a="close">${t('Close')}</button></header>
+      <section></section><footer><button type="button" data-a="reset">${t('Reset to defaults')}</button></footer></div>`);
+    document.body.append(veil);
+    const body = $('section', veil);
+    const input = ([k, t, type, a, b]) => {
+      const control = type === 'select' ? `<select data-k="${k}">${a.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>`
+        : type === 'area' ? `<textarea data-k="${k}" spellcheck="false"></textarea>`
+          : `<input data-k="${k}" type="${type === 'check' ? 'checkbox' : type}" ${type === 'number' ? `min="${a}" max="${b}"` : ''}>`;
+      return `<label class="r2-row" ${type === 'area' ? 'style="display:block"' : ''}><span>${t}</span>${control}</label>`;
+    };
+    const draw = () => {
+      body.innerHTML = `<h3 style="margin:10px 0 4px">${t('Sections and order')}</h3>` +
+        cfg.order.map((k, i) => `<div class="r2-row"><label><input type="checkbox" data-sec="${k}" ${cfg.off.includes(k) ? '' : 'checked'}> ${SECTION_NAMES[k]}</label><span>
+          <button type="button" data-move="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${t('Move up')}">▲</button> <button type="button" data-move="${i}" data-d="1" ${i < cfg.order.length - 1 ? '' : 'disabled'} aria-label="${t('Move down')}">▼</button></span></div>`).join('') +
+        Object.entries(SCHEMA).map(([title, rows]) => `<h3 style="margin:18px 0 4px">${title}</h3>${rows.map(input).join('')}`).join('') +
+        `<h3 style="margin:18px 0 4px">${t('Individual buttons')}</h3>` +
+        Object.entries(BUTTONS).map(([k, [label]]) => {
+          const b = btnCfg(k);
+          return `<div style="padding:6px 0"><div>${label}</div><div class="r2-lists">
+            <select data-btn="${k}.look" aria-label="${label}: ${t('style')}">${[['roblox', t('Same as Roblox')], ['accent', t('Accent')], ['outline', t('Outline style')], ['white', t('Contrast')], ['custom', t('Own colors')]].map(([v, n]) => `<option value="${v}" ${b.look === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+            <input type="color" data-btn="${k}.bg" value="${b.bg}" title="${t('Background (for own colors)')}"><input type="color" data-btn="${k}.color" value="${b.color}" title="${t('Text (for own colors)')}">
+            <label>${t('radius')} <input type="number" data-btn="${k}.radius" value="${b.radius}" min="0" max="30" style="width:64px"></label>
+            <label>${t('height')} <input type="number" data-btn="${k}.height" value="${b.height}" min="24" max="60" style="width:64px"></label></div></div>`;
+        }).join('') +
+        `<h3 style="margin:18px 0 4px">${t('Logo menu items')}</h3>` +
+        navItems().map(([t]) => `<label class="r2-row"><span>${esc(t)}</span><input type="checkbox" data-menu="${esc(t)}" ${cfg.menuHidden.includes(t) ? '' : 'checked'}></label>`).join('') +
+        `<h3 style="margin:18px 0 4px">${t('Playtime')}</h3>${Object.entries(playtime).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([u, ms]) => `<div class="r2-row"><span>${esc(cleanText(games.get(u)?.name) || `${t('Game')} ${u}`)}</span><span>${duration(ms)}</span></div>`).join('') || `<div class="r2-empty">${t('Counted while at least one Roblox tab is open.')}</div>`}` +
+        `<h3 style="margin:18px 0 4px">${t('Hidden games')}</h3>${Object.entries(hidden).map(([u, n]) => `<div class="r2-row"><span>${esc(n)}</span><button type="button" data-unhide="${u}">${t('Restore')}</button></div>`).join('') || `<div class="r2-empty">${t('Nothing is hidden yet.')}</div>`}
+        <h3 style="margin:18px 0 4px">${t('Export and import')}</h3><textarea data-json aria-label="${t('Settings as JSON')}" placeholder="${t('Press Export, or paste previously saved text here')}"></textarea>
+        <div style="margin-top:6px"><button type="button" data-a="export">${t('Export')}</button> <button type="button" data-a="import">${t('Import')}</button></div>`;
+      $$('[data-k]', body).forEach((i) => { if (i.type === 'checkbox') i.checked = cfg[i.dataset.k]; else i.value = cfg[i.dataset.k]; });
+    };
+    draw();
+    body.addEventListener('change', (e) => {
+      const i = e.target, k = i.dataset.k;
+      if (i.dataset.btn) {
+        const [key, prop] = i.dataset.btn.split('.');
+        cfg.btn[key] = { ...cfg.btn[key], [prop]: i.type === 'number' ? +i.value : i.value };
+        return apply();
+      }
+      if (k === 'lang') { cfg.lang = i.value; write('cfg', cfg); return location.reload(); }
+      const toggle = (list, v) => (i.checked ? list.filter((x) => x !== v) : [...list, v]);
+      if (k) {
+        cfg[k] = i.type === 'checkbox' ? i.checked : typeof DEFAULTS[k] === 'number' ? Math.min(+i.max || Infinity, Math.max(+i.min || 0, +i.value)) : i.value;
+        if (k === 'accent' && !/^#[0-9a-f]{6}$/i.test(cfg.accent)) cfg.accent = DEFAULTS.accent;
+      } else if (i.dataset.sec) cfg.off = toggle(cfg.off, i.dataset.sec);
+      else if (i.dataset.menu) cfg.menuHidden = toggle(cfg.menuHidden, i.dataset.menu);
+      else return;
+      apply();
+    });
+    veil.addEventListener('click', (e) => {
+      if (e.target === veil) return veil.remove();
+      const b = e.target.closest('button');
+      if (!b) return;
+      const { a, move, d, unhide } = b.dataset;
+      if (a === 'close') return veil.remove();
+      if (a === 'reset') { Object.assign(cfg, structuredClone(DEFAULTS)); apply(); draw(); }
+      if (move) {
+        const i = +move, j = i + +d;
+        [cfg.order[i], cfg.order[j]] = [cfg.order[j], cfg.order[i]];
+        apply(); draw();
+      }
+      if (unhide) { delete hidden[unhide]; write('hidden', hidden); schedule(); draw(); }
+      if (a === 'export') { const t = $('[data-json]', body); t.value = JSON.stringify({ cfg, bookmarks, hidden, pins, lastPlayed, notes, playtime }); t.select(); }
+      if (a === 'import') {
+        try {
+          const data = JSON.parse($('[data-json]', body).value);
+          Object.assign(cfg, data.cfg);
+          bookmarks = data.bookmarks || bookmarks; hidden = data.hidden || hidden;
+          pins = data.pins || pins; lastPlayed = data.lastPlayed || lastPlayed;
+          notes = data.notes || notes; playtime = data.playtime || playtime;
+          Object.entries({ bookmarks, hidden, pins, lastPlayed, notes, playtime }).forEach(([k, v]) => write(k, v));
+          apply(); draw(); toast(t('Settings imported.'));
+        } catch { toast(t('This does not look like exported settings. Paste the whole text.')); }
+      }
+    });
+  }
+
+  /* ═════════ Startup ═════════ */
+  applyStyle(); // apply right away, before Roblox styles, to avoid a white flash
+  let route = '';
+  function onRoute() {
+    if (location.pathname === route) return;
+    route = location.pathname;
+    closePop();
+    limit = 60;
+    $$('.r2-gamepanel, .r2-private').forEach((e) => e.remove());
+    gameFor = '';
+    document.documentElement.classList.remove('r2-ready');
+    applyStyle();
+    if (isHome() && me) loadFavorites();
+    // fallback: show the stock page if the home blocks were not found
+    setTimeout(() => document.documentElement.classList.add('r2-ready'), 4000);
+    schedule();
+  }
+  function init() {
+    userMeta = document.querySelector('meta[name="user-data"]')?.dataset || {};
+    me = userMeta.userid;
+    document.body.append(style); // now on top of Roblox styles
+    initDock();
+    renderDock();
+    if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand(t('FoxBlox settings'), openSettings);
+    new MutationObserver((list) => {
+      // ignore our own changes inside .r2
+      if (list.some((m) => !m.target.closest?.('.r2'))) schedule();
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    setInterval(onRoute, 300);
+    onRoute();
+    if (me) {
+      loadFriends();
+      refreshBadges();
+      startTimer();
+      trackPlay();
+      setInterval(trackPlay, 60000);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
