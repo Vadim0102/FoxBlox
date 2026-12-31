@@ -25,8 +25,9 @@ Updates are delivered from the `main` branch.
 - Play, private server, favorite, bookmark, hide, notes and custom lists.
 
 **Friends widget**
-- In-game friends first, search, pinning, notes, quick join.
-- Hover a friend to see the game they are playing.
+- In-game friends first, search, pinning and notes.
+- Hover a friend to see the game they are playing and join.
+- Right-click a friend or a game for quick actions (Shift + right-click keeps the browser menu).
 
 **Everywhere**
 - Themes, custom CSS, per-button styling.
