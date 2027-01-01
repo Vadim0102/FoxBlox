@@ -16,7 +16,7 @@ Updates are delivered from the `main` branch.
 
 **Home page**
 - No sidebar. Its items move to a menu under the logo, read from the current Roblox navigation.
-- Continue, Favorites, bookmarks, one merged Recommended grid and Standout games, in any order.
+- Continue, games your friends are playing now, Favorites, bookmarks, one merged Recommended grid and Standout games, in any order.
 - Cards show players online, approval, number of ratings and visits.
 - Filters by name, genre, rating, player count and update date; hide played, favorite, liked or disliked games.
 - Marks on cards: played, favorite, liked, disliked, bookmarked, updated.
@@ -25,7 +25,8 @@ Updates are delivered from the `main` branch.
 **Hover card**
 - Screenshot gallery, description, creator, dates and playtime.
 - Play, private server, favorite, bookmark, hide, notes and custom lists.
-- Badges: how many you have, and the full list.
+- Badges: how many you have, and the full list (loaded when you open the tab).
+- Like and dislike without opening the game page.
 
 **Friends widget**
 - In-game friends first, search, pinning and notes.
